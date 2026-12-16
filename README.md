@@ -140,9 +140,17 @@ day-by-day strip.
 
 **Finances** is the fourth tab, kept short:
 
-1. **Spendable** — Total balances, less the plans, the safety net and
-   your debts, plus any income counted in early. **Update balance** sits at
-   the foot of this card; the accounts themselves are only shown there.
+1. **Money in hand** — the big number: what your counted accounts hold
+   now. Under it:
+   - **Spendable** — money in hand, less the plans set aside, the safety
+     net and your debts, plus any income counted in early;
+   - **Planned spending** — every plan in full;
+   - **Planned income** — expected income not yet received;
+   - **Total balance** — every account, including ones switched out of the
+     total, such as a savings account.
+
+   **Update balance** sits at the foot of this card; the accounts
+   themselves are only shown there.
 2. **＋ Add** — one button for a **Plan** (asks its priority), **Expected
    income**, **Money lent** or a **Debt**. The form follows the choice.
 3. **Plans**, **Expected income**, **Money lent**, **Debts** — each list
@@ -183,8 +191,8 @@ across, ready to correct; taking off one of several converts its money into
 the first at today's rates. It can be removed too — the confirm says what
 it holds, and that leaves the total with it — unless a loan or debt still
 runs through it. Switch off **Count in total balance** for
-an account you want to see but not spend from; it is left out of Total
-balances and Spendable. An older save with "Cash" and "Cash TL" is read as
+an account you want to see but not spend from; it is left out of Money in
+hand and Spendable (Total balance still includes it). An older save with "Cash" and "Cash TL" is read as
 one Cash account, and an unused, empty "Bank" is dropped. Accounts are for
 the balance only, not for recording an expense. The balance is every
 counted account added together at today's rates, in whichever currency
@@ -572,7 +580,7 @@ Two smaller adjustments you asked for during the build:
 - **Limits grew into Plans** — named plans with P1/P2/P3 priorities, one
   safety net (70% held back instead of the design's 75%), and expected
   income you can count in. Section 2 has the current formula.
-- Three independent **eyes**: Spendable, the month card on Analytics, and
+- Three independent **eyes**: Money in hand, the month card on Analytics, and
   Spent this month on the home screen each hide on their own, so you can
   cover the balance while this month's spending stays readable. Hiding covers only that figure and its own
   little breakdown — the transaction list always stays visible. The old

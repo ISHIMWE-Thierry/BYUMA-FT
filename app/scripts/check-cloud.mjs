@@ -199,6 +199,9 @@ check('the old expense survived the move', carried.includes('7,700'), carried.tr
 const cleaned = await old.page.evaluate(() => localStorage.getItem('byuma.accounts.v1'))
 check('the phone-only copy was cleared afterwards', cleaned === null)
 
+/** Finances' figures: Money in hand and the lines under it. */
+const fin = async (page) => (await page.textContent('.card-balance')).replace(/\s+/g, ' ')
+
 console.log('\n5. The balance, entered on Finances, and the spending since')
 // A balance of 840,000 entered by hand becomes the balance; 900 recorded
 // after it comes off; entering 800,000 later simply replaces it — no
@@ -211,7 +214,7 @@ await bob.page.fill('input[aria-label="Cash balance"]', '840000')
 await bob.page.click('.btn-save')
 await bob.page.waitForSelector('text=What you have', { timeout: 10000 })
 await bob.page.waitForTimeout(1500)
-const afterFirst = (await bob.page.textContent('.card-balance')).replace(/\s+/g, ' ')
+const afterFirst = await fin(bob.page)
 check('the entered balance becomes the balance', /840,000/.test(afterFirst), afterFirst.slice(0, 60))
 
 await bob.page.click('.tab >> text="Home"')
@@ -219,7 +222,7 @@ await bob.page.waitForSelector('.amount-display')
 await record(bob.page, '900', 'Cash')
 await bob.page.click('.tab >> text="Finances"')
 await bob.page.waitForSelector('text=Update balance', { timeout: 10000 })
-const running = (await bob.page.textContent('.card-balance')).replace(/\s+/g, ' ')
+const running = await fin(bob.page)
 check('spending since comes off it', /839,100/.test(running), running.slice(0, 60))
 
 await bob.page.click('.card-footer-btn >> text=Update balance')
@@ -227,7 +230,7 @@ await bob.page.waitForSelector('input[aria-label="Cash balance"]', { timeout: 10
 await bob.page.fill('input[aria-label="Cash balance"]', '800000')
 await bob.page.click('.btn-save')
 await bob.page.waitForSelector('text=What you have', { timeout: 10000 })
-const second = (await bob.page.textContent('.card-balance')).replace(/\s+/g, ' ')
+const second = await fin(bob.page)
 check('a new balance simply replaces it', /800,000/.test(second), second.slice(0, 60))
 await bob.page.waitForTimeout(1500)
 const cuDoc = await (await fetch(`${REST}/users`, { headers: { Authorization: 'Bearer owner' } })).json()
@@ -254,7 +257,7 @@ check('the lines add up before Save', /900,000/.test(together), together)
 await bob.page.click('.btn-save')
 await bob.page.waitForSelector('text=What you have', { timeout: 10000 })
 await bob.page.waitForTimeout(300)
-const withZiraat = (await bob.page.textContent('.card-balance')).replace(/\s+/g, ' ')
+const withZiraat = await fin(bob.page)
 check('the account is in the one balance', /900,000/.test(withZiraat), withZiraat.slice(0, 60))
 // Analytics is about spending, phases last; the balance is not on it.
 await bob.page.click('.tab >> text="Analytics"')
@@ -384,7 +387,7 @@ check('＋ Add takes expected income, and it is listed', true)
 await bob.page.click('button[aria-label="Received Salary"]')
 await bob.page.waitForSelector('button[aria-label="Received Salary"]', { state: 'detached', timeout: 5000 })
 // 900,000 entered, less the 5,000 and 700 recorded since, plus 50,000.
-const withIncome = (await bob.page.textContent('.card-balance')).replace(/\s+/g, ' ')
+const withIncome = await fin(bob.page)
 check('received income is in the balance', /944,300/.test(withIncome), withIncome.slice(0, 60))
 
 // Money in, recorded straight from Home: in Recent, and in the balance.
@@ -397,7 +400,7 @@ await bob.page.waitForSelector('.recent-row >> text=Client', { timeout: 5000 })
 check('income recorded on Home shows in Recent', true)
 await bob.page.click('.tab >> text="Finances"')
 await bob.page.waitForSelector('text=What you have', { timeout: 10000 })
-const withRecorded = (await bob.page.textContent('.card-balance')).replace(/\s+/g, ' ')
+const withRecorded = await fin(bob.page)
 check('and it is in the balance', /954,300/.test(withRecorded), withRecorded.slice(0, 60))
 
 // Finances is short now: no account list, Update balance inside the card.
@@ -407,9 +410,25 @@ const clean = await bob.page.evaluate(() => ({
   update: !!document.querySelector('.card-balance .card-footer-btn'),
 }))
 check('Finances shows no account list', !clean.accounts)
-check('and Update balance sits in the Spendable card', clean.update)
+check('and Update balance sits in the Money in hand card', clean.update)
+const layout = await bob.page.evaluate(() => {
+  const top = document.querySelector('.card-balance')?.textContent ?? ''
+  const add = document.querySelector('.fp-add')
+  const labels = [...document.querySelectorAll('.card-balance .label-sm, .card-balance .bal-label')].map((el) => el.textContent.trim())
+  return {
+    top: labels.join(' | '),
+    sum: !!document.querySelector('.fp-sum') || /How it adds up/.test(document.body.textContent),
+    add: !!add,
+  }
+})
+check(
+  'the big number is Money in hand, with spendable, planned spending, planned income and total balance under it',
+  layout.top === 'Money in hand | Spendable | Planned spending | Planned income | Total balance',
+  layout.top,
+)
+check('and there is no breakdown card', !layout.sum && layout.add)
 
-const card = async () => (await bob.page.textContent('.card-balance')).replace(/\s+/g, ' ')
+const card = async () => await fin(bob.page)
 const add = async (kind) => {
   await bob.page.click('.fp-add')
   await bob.page.click(`.fp-kind >> text="${kind}"`)
@@ -447,7 +466,7 @@ await bob.page.click('button[aria-label="Take it out of the balance"]')
 await bob.page.click('.fp-form .editor-save')
 await bob.page.waitForSelector('button[aria-label="Loan to Jean"]', { timeout: 5000 })
 const oldLoan = await card()
-check('a loan from before is tracked without cutting the balance', /Total balances\s*RWF 954,300/.test(oldLoan), oldLoan.slice(0, 80))
+check('a loan from before is tracked without cutting the balance', /Money in hand\s*RWF 954,300/.test(oldLoan), oldLoan.slice(0, 80))
 
 // A debt: borrowed into Cash, so the balance goes up but spendable does not.
 const spendOf = (t) => Number((t.match(/Spendable\s*RWF ([\d,]+)/) || [])[1]?.replace(/,/g, '') ?? NaN)
@@ -459,14 +478,14 @@ await bob.page.click('.fp-form .pick-chip >> text=Cash')
 await bob.page.click('.fp-form >> text=Add debt')
 await bob.page.waitForSelector('button[aria-label="Debt to Mugisha"]', { timeout: 5000 })
 const withDebt = await card()
-check('a debt puts the money in the balance', /Total balances\s*RWF 984,300/.test(withDebt), withDebt.slice(0, 80))
-check('and is kept off spendable', /Debts\s*− RWF 30,000/.test(withDebt) && spendOf(withDebt) === spendBefore, `${spendBefore} → ${spendOf(withDebt)}`)
+check('a debt puts the money in the balance', /Money in hand\s*RWF 984,300/.test(withDebt), withDebt.slice(0, 80))
+check('and is kept off spendable', /RWF 30,000 you owe/.test(await bob.page.textContent('.page')) && spendOf(withDebt) === spendBefore, `${spendBefore} → ${spendOf(withDebt)}`)
 await bob.page.click('button[aria-label="Debt to Mugisha"]')
 await bob.page.fill('input[aria-label="Amount paid"]', '10000')
 await bob.page.click('.fp-form >> text="Paid"')
 await bob.page.waitForSelector('button[aria-label="Debt to Mugisha"] >> text=of RWF 30,000', { timeout: 5000 })
 const paidSome = await card()
-check('paying it back takes it out of both', /Total balances\s*RWF 974,300/.test(paidSome) && /Debts\s*− RWF 20,000/.test(paidSome), paidSome.slice(0, 120))
+check('paying it back takes it out of both', /Money in hand\s*RWF 974,300/.test(paidSome) && /RWF 20,000 you owe/.test(await bob.page.textContent('.page')), paidSome.slice(0, 120))
 
 // A plan from the same button, with its priority.
 await add('Plan')
@@ -476,17 +495,22 @@ await bob.page.click('.fp-add-box .prio-btn >> text=P2')
 await bob.page.click('.fp-add-box >> text=Add plan')
 await bob.page.waitForSelector('button[aria-label="Plan Rent"]', { timeout: 5000 })
 const withPlan = await card()
-check('＋ Add takes a plan, priority and all', /Plans\s*− RWF 50,000/.test(withPlan), withPlan.slice(0, 120))
+check('＋ Add takes a plan, priority and all: half of a P2 comes off spendable', spendOf(paidSome) - spendOf(withPlan) === 50000, `${spendOf(paidSome)} → ${spendOf(withPlan)}`)
+check('and it shows in full as planned spending', /Planned spending\s*RWF 100,000/.test(withPlan), withPlan.slice(0, 160))
 await bob.page.click('button[aria-label="Plan Rent"]')
 await bob.page.click('.plan-item .mini-form >> text=Remove')
 await bob.page.click('.sheet-go')
 await bob.page.waitForSelector('button[aria-label="Plan Rent"]', { state: 'detached', timeout: 5000 })
-check('and a plan is removed from its own row', /Plans\s*− RWF 0/.test(await card()))
+check('and a plan is removed from its own row', spendOf(await card()) === spendOf(paidSome))
 
 // One Cash, several currencies: a field for each under it.
 const totalOf = async () => {
   const t = await card()
-  return Number((t.match(/Total balances\s*RWF ([\d,]+)/) || [])[1]?.replace(/,/g, '') ?? NaN)
+  return Number((t.match(/Money in hand\s*RWF ([\d,]+)/) || [])[1]?.replace(/,/g, '') ?? NaN)
+}
+const allOf = async () => {
+  const t = await card()
+  return Number((t.match(/Total balance\s*RWF ([\d,]+)/) || [])[1]?.replace(/,/g, '') ?? NaN)
 }
 await bob.page.click('.card-footer-btn >> text=Update balance')
 await bob.page.click('button[aria-label="Change Cash"]')
@@ -506,6 +530,7 @@ await bob.page.waitForSelector('text=What you have', { timeout: 10000 })
 
 // An account left out of the total: still there, not counted.
 const before = await totalOf()
+const allBefore = await allOf()
 await bob.page.click('.card-footer-btn >> text=Update balance')
 await bob.page.click('button[aria-label="Change Ziraat"]')
 await bob.page.click('.mini-form-card button[aria-label="Count in total balance"]')
@@ -513,7 +538,9 @@ await bob.page.click('.mini-form-card >> text=Save changes')
 await bob.page.click('button[aria-label="Back"]')
 await bob.page.waitForSelector('text=What you have', { timeout: 10000 })
 const after = await totalOf()
-check('an account switched out of the total leaves it', before - after === 100000, `${before} → ${after}`)
+check('an account switched out of the total leaves money in hand', before - after === 100000, `${before} → ${after}`)
+const allAfter = await allOf()
+check('but stays in the total balance', allAfter === allBefore && allAfter - after === 100000, `${allBefore} → ${allAfter}`)
 
 // A savings account, in its own group on Update balance.
 await bob.page.click('.card-footer-btn >> text=Update balance')

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { AddKind, App } from '../useApp'
 import type { Income, Loan, Plan } from '../types'
 import { dayStamp, owed, planTake, shortDate } from '../lib/calc'
-import { clean, groupTyped, MINUS } from '../lib/money'
+import { clean, groupTyped } from '../lib/money'
 import { convert } from '../lib/rates'
 import { ChevronRight, WarnIcon } from '../components/icons'
 import { ACCENT, DANGER, FormError, HideEye, LINE, VIOLET, pick } from '../components/ui'
@@ -20,19 +20,21 @@ const KINDS: { k: AddKind; label: string }[] = [
 ]
 
 /**
- * Finances, kept short: what can be spent and how it is made, one Add
- * button for everything that changes it, and a list only for what exists.
+ * Finances, kept short: the money in hand and the figures beside it, one
+ * Add button for everything that changes them, then the lists.
  *
- *   Spendable = Total balances − Plans − Safety net − Debts (+ income
- *   counted in early). The accounts themselves live behind Update balance.
- *   ＋ Add — a plan, expected income, money lent, or a debt; the form
- *   follows the choice.
+ *   Money in hand — the big number: what the counted accounts hold now.
+ *   Under it: Spendable (money in hand less plans set aside, the safety
+ *   net and debts, plus income counted in early), Planned spending (every
+ *   plan in full), Planned income, and the Total balance — every account,
+ *   the ones switched out of the total too. Update balance is at its foot.
+ *   ＋ Add — a plan, expected income, money lent, or a debt.
  *   Plans, Expected income, Money lent, Debts — each shown once it has
  *   something in it; tap a row to change it, pay it back, or remove it.
  *   Safety net — one line, leading to where it is set.
  */
 export function Position({ app }: { app: App }) {
-  const { data, activeCur, balance, plansOff, safetyOff, incomeIn, debtsOff, spend } = app
+  const { data, activeCur, balance, plansOff, safetyOff, debtsOff, spend } = app
   const rates = data.rates
   const { hideBal } = data.settings
   const m = (s: string) => (hideBal ? '••••••' : s)
@@ -80,6 +82,9 @@ export function Position({ app }: { app: App }) {
   const inView = (ls: Loan[]) =>
     ls.reduce((s, l) => s + convert(rates, owed(l), l.cur, activeCur), 0)
   const incomeTotal = incomes.reduce((s, i) => s + convert(rates, i.amt, i.cur, activeCur), 0)
+  // Expected spending is every plan in full; Ready to use only holds back
+  // the part each priority sets aside.
+  const planTotal = data.plans.reduce((s, p) => s + convert(rates, p.amt, p.cur, activeCur), 0)
 
   // A row's own form folds in under it; opening one closes everything else.
   const editPlan = (p: Plan) => {
@@ -103,40 +108,35 @@ export function Position({ app }: { app: App }) {
 
       <CurrencyTabs app={app} />
 
-      {/* ---------------- spendable, and how it is made ---------------- */}
+      {/* ---------------- money in hand, and the figures beside it ---------------- */}
       <div className="card card-balance fp-spendable">
         <div className="label-eye">
-          <span className="label-sm">Spendable</span>
+          <span className="label-sm">Money in hand</span>
           <HideEye hidden={hideBal} onToggle={() => app.setSetting('hideBal')} />
         </div>
-        <div className="figure-42" style={{ color: red ? DANGER : violet ? VIOLET : '#14161f' }}>
-          {m(app.fmtIn(spend, activeCur))}
-        </div>
+        <div className="figure-42">{m(app.fmtIn(balance, activeCur))}</div>
         <div className="bal-rows">
           <div className="bal-row">
-            <span className="bal-label">Total balances</span>
-            <span className="bal-value">{m(app.fmtIn(balance, activeCur))}</span>
+            <span className="bal-label">Spendable</span>
+            <span
+              className="bal-value"
+              style={{ color: red ? DANGER : violet ? VIOLET : undefined }}
+            >
+              {m(app.fmtIn(spend, activeCur))}
+            </span>
           </div>
           <div className="bal-row">
-            <span className="bal-label">Plans</span>
-            <span className="bal-value">{m(MINUS + ' ' + app.fmtIn(plansOff, activeCur))}</span>
+            <span className="bal-label">Planned spending</span>
+            <span className="bal-value">{m(app.fmtIn(planTotal, activeCur))}</span>
           </div>
           <div className="bal-row">
-            <span className="bal-label">Safety net</span>
-            <span className="bal-value">{m(MINUS + ' ' + app.fmtIn(safetyOff, activeCur))}</span>
+            <span className="bal-label">Planned income</span>
+            <span className="bal-value">{m(app.fmtIn(incomeTotal, activeCur))}</span>
           </div>
-          {debtsOff > 0 && (
-            <div className="bal-row">
-              <span className="bal-label">Debts</span>
-              <span className="bal-value">{m(MINUS + ' ' + app.fmtIn(debtsOff, activeCur))}</span>
-            </div>
-          )}
-          {incomeIn > 0 && (
-            <div className="bal-row">
-              <span className="bal-label">Income counted in early</span>
-              <span className="bal-value">{m('+ ' + app.fmtIn(incomeIn, activeCur))}</span>
-            </div>
-          )}
+          <div className="bal-row">
+            <span className="bal-label">Total balance</span>
+            <span className="bal-value">{m(app.fmtIn(app.balanceAll, activeCur))}</span>
+          </div>
         </div>
         {(red || violet) && (
           <div
