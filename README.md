@@ -150,6 +150,8 @@ day-by-day strip.
    - **Planned income** — expected income not yet received;
    - **Total balance** — money in hand and savings together.
 
+   A line that would read zero is left out.
+
    **Update balance** sits at the foot of this card; the accounts
    themselves are only shown there.
 2. **＋ Add** — one button for a **Plan** (asks its priority), **Expected

@@ -422,8 +422,8 @@ const layout = await bob.page.evaluate(() => {
   }
 })
 check(
-  'the big number is Money in hand, with spendable, savings, planned spending, planned income and total balance under it',
-  layout.top === 'Money in hand | Spendable | Savings | Planned spending | Planned income | Total balance',
+  'the big number is Money in hand; savings, planned spending and planned income are left out while zero',
+  layout.top === 'Money in hand | Spendable | Total balance',
   layout.top,
 )
 check('and there is no breakdown card', !layout.sum && layout.add)

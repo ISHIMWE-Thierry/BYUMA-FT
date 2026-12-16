@@ -88,6 +88,15 @@ export function Position({ app }: { app: App }) {
   // the part each priority sets aside.
   const planTotal = data.plans.reduce((s, p) => s + convert(rates, p.amt, p.cur, activeCur), 0)
 
+  const zero = app.fmtIn(0, activeCur)
+  const subs = [
+    { label: 'Spendable', value: spend, color: red ? DANGER : violet ? VIOLET : undefined },
+    { label: 'Savings', value: app.savingsBal },
+    { label: 'Planned spending', value: planTotal },
+    { label: 'Planned income', value: incomeTotal },
+    { label: 'Total balance', value: app.balanceAll },
+  ].filter((r) => app.fmtIn(r.value, activeCur) !== zero)
+
   // A row's own form folds in under it; opening one closes everything else.
   const editPlan = (p: Plan) => {
     if (app.planForm?.id === p.id) return app.setPlanForm(null)
@@ -117,33 +126,19 @@ export function Position({ app }: { app: App }) {
           <HideEye hidden={hideBal} onToggle={() => app.setSetting('hideBal')} />
         </div>
         <div className="figure-42">{m(app.fmtIn(balance, activeCur))}</div>
-        <div className="bal-rows">
-          <div className="bal-row">
-            <span className="bal-label">Spendable</span>
-            <span
-              className="bal-value"
-              style={{ color: red ? DANGER : violet ? VIOLET : undefined }}
-            >
-              {m(app.fmtIn(spend, activeCur))}
-            </span>
+        {/* A line that would read zero is left out. */}
+        {subs.length > 0 && (
+          <div className="bal-rows">
+            {subs.map(({ label, value, color }) => (
+              <div className="bal-row" key={label}>
+                <span className="bal-label">{label}</span>
+                <span className="bal-value" style={{ color }}>
+                  {m(app.fmtIn(value, activeCur))}
+                </span>
+              </div>
+            ))}
           </div>
-          <div className="bal-row">
-            <span className="bal-label">Savings</span>
-            <span className="bal-value">{m(app.fmtIn(app.savingsBal, activeCur))}</span>
-          </div>
-          <div className="bal-row">
-            <span className="bal-label">Planned spending</span>
-            <span className="bal-value">{m(app.fmtIn(planTotal, activeCur))}</span>
-          </div>
-          <div className="bal-row">
-            <span className="bal-label">Planned income</span>
-            <span className="bal-value">{m(app.fmtIn(incomeTotal, activeCur))}</span>
-          </div>
-          <div className="bal-row">
-            <span className="bal-label">Total balance</span>
-            <span className="bal-value">{m(app.fmtIn(app.balanceAll, activeCur))}</span>
-          </div>
-        </div>
+        )}
         {(red || violet) && (
           <div
             className="bal-warn"
