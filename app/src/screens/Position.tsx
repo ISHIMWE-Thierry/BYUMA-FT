@@ -23,11 +23,13 @@ const KINDS: { k: AddKind; label: string }[] = [
  * Finances, kept short: the money in hand and the figures beside it, one
  * Add button for everything that changes them, then the lists.
  *
- *   Money in hand — the big number: what the counted accounts hold now.
+ *   Money in hand — the big number: the everyday accounts only, what can
+ *   be reached now. Not savings, not money lent, not income still to come.
  *   Under it: Spendable (money in hand less plans set aside, the safety
- *   net and debts, plus income counted in early), Planned spending (every
- *   plan in full), Planned income, and the Total balance — every account,
- *   the ones switched out of the total too. Update balance is at its foot.
+ *   net and debts, plus income counted in early), Savings, Planned
+ *   spending (every plan in full), Planned income, and the Total balance —
+ *   money in hand and savings together. An account switched out of the
+ *   total is in none of them. Update balance is at its foot.
  *   ＋ Add — a plan, expected income, money lent, or a debt.
  *   Plans, Expected income, Money lent, Debts — each shown once it has
  *   something in it; tap a row to change it, pay it back, or remove it.
@@ -124,6 +126,10 @@ export function Position({ app }: { app: App }) {
             >
               {m(app.fmtIn(spend, activeCur))}
             </span>
+          </div>
+          <div className="bal-row">
+            <span className="bal-label">Savings</span>
+            <span className="bal-value">{m(app.fmtIn(app.savingsBal, activeCur))}</span>
           </div>
           <div className="bal-row">
             <span className="bal-label">Planned spending</span>

@@ -2281,14 +2281,19 @@ export function useApp() {
   // The card shows one ultimate total, not a slice per currency: every
   // currency's money, plans and income are converted at the current rates
   // and added up, then expressed in whichever currency is being viewed.
-  const balance = totalBalance(data.rates, data, selCurs, activeCur)
-  /** Every account, the ones switched out of the total too: savings and all. */
-  const balanceAll = totalBalance(
+  // Three pots, each at today's rates in the currency being viewed:
+  //   Total balance — every account counted in the total, savings too;
+  //   Money in hand — the everyday ones only: what can be reached now;
+  //   Savings — the difference: money put away.
+  // Spendable starts from money in hand, so savings are never spent.
+  const balanceAll = totalBalance(data.rates, data, selCurs, activeCur)
+  const balance = totalBalance(
     data.rates,
-    { ...data, accounts: data.accounts.map((a) => ({ ...a, excluded: false })) },
+    { ...data, accounts: data.accounts.map((a) => (a.savings ? { ...a, excluded: true } : a)) },
     selCurs,
     activeCur,
   )
+  const savingsBal = balanceAll - balance
   /** The expenses that count: everything outside a phase kept off the books. */
   const counted = useMemo(() => countedItems(data.items, data.phases), [data.items, data.phases])
   /** Plans and incomes due today or within two days. */
@@ -2331,6 +2336,7 @@ export function useApp() {
     activeCur,
     balance,
     balanceAll,
+    savingsBal,
     plansOff,
     safetyOff,
     incomeIn,
