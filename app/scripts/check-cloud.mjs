@@ -244,7 +244,7 @@ await bob.page.click('.card-footer-btn >> text=Update balance')
 await bob.page.waitForSelector('input[aria-label="Cash balance"]', { timeout: 10000 })
 await bob.page.click('text=＋ Add an account')
 await bob.page.fill('input[placeholder="What is it? Ziraat, Albaraka…"]', 'Ziraat')
-await bob.page.click('.mini-form .pick-chip >> text=RWF')
+// A new account holds the main currency, RWF, unless told otherwise.
 await bob.page.click('text=Add account')
 await bob.page.waitForSelector('input[aria-label="Ziraat balance"]', { timeout: 5000 })
 check('a named account gets its own line', true)
@@ -427,6 +427,72 @@ await bob.page.click('.fp-form >> text=Paid back')
 await bob.page.waitForSelector('button[aria-label="Loan to Eric"] >> text=paid back', { timeout: 5000 })
 const afterAll = (await bob.page.textContent('.card-balance')).replace(/\s+/g, ' ')
 check('and paid in full it is all back', /954,300/.test(afterAll), afterAll.slice(0, 60))
+
+// Spendable leads Finances.
+const firstCard = await bob.page.evaluate(() => {
+  const page = document.querySelector('.page')
+  const card = page.querySelector('.card-balance')
+  const accounts = [...page.querySelectorAll('.section-label')].find((el) => /Accounts/.test(el.textContent))
+  return !!card && !!accounts && !!(card.compareDocumentPosition(accounts) & Node.DOCUMENT_POSITION_FOLLOWING)
+})
+check('Spendable is at the top of Finances', firstCard)
+
+// One Cash, several currencies: a field for each under it.
+const totalOf = async () => {
+  const t = (await bob.page.textContent('.card-balance')).replace(/\s+/g, ' ')
+  return Number((t.match(/Total balances\s*RWF ([\d,]+)/) || [])[1]?.replace(/,/g, '') ?? NaN)
+}
+await bob.page.click('.card-footer-btn >> text=Update balance')
+await bob.page.click('button[aria-label="Change Cash"]')
+await bob.page.click('.mini-form-card .pick-chip >> text=TL')
+await bob.page.click('.mini-form-card >> text=Save changes')
+await bob.page.waitForSelector('input[aria-label="Cash TL balance"]', { timeout: 5000 })
+check('Cash can hold several currencies, a field each', (await bob.page.locator('input[aria-label="Cash RWF balance"]').count()) === 1)
+await bob.page.fill('input[aria-label="Cash TL balance"]', '100')
+await bob.page.click('.btn-save')
+await bob.page.waitForSelector('text=What you have', { timeout: 10000 })
+const cashTl = (await bob.page.locator('.fp-cur', { hasText: 'TL' }).first().textContent()).replace(/\s+/g, ' ')
+check('and Finances shows each under Cash', /TL 100/.test(cashTl), cashTl)
+
+// An account left out of the total: still shown, not counted.
+const before = await totalOf()
+await bob.page.click('.card-footer-btn >> text=Update balance')
+await bob.page.click('button[aria-label="Change Ziraat"]')
+await bob.page.click('.mini-form-card button[aria-label="Count in total balance"]')
+await bob.page.click('.mini-form-card >> text=Save changes')
+await bob.page.click('button[aria-label="Back"]')
+await bob.page.waitForSelector('text=What you have', { timeout: 10000 })
+const after = await totalOf()
+check('an account switched out of the total leaves it', before - after === 100000, `${before} → ${after}`)
+check('but is still shown', /not in the total/.test(await bob.page.textContent('.fp-acc >> nth=1')))
+
+// A savings account, in its own group.
+await bob.page.click('.card-footer-btn >> text=Update balance')
+await bob.page.click('text=＋ Add a savings account')
+await bob.page.fill('.mini-form input.field', 'Equity Saving')
+await bob.page.click('.mini-form >> text=Add savings')
+await bob.page.waitForSelector('input[aria-label="Equity Saving balance"]', { timeout: 5000 })
+await bob.page.click('button[aria-label="Back"]')
+await bob.page.waitForSelector('text=What you have', { timeout: 10000 })
+const group = await bob.page.evaluate(() => {
+  const g = document.querySelector('.fp-group')
+  return g ? g.textContent + ' > ' + (g.nextElementSibling?.textContent ?? '') : ''
+})
+check('savings sit in their own group', /Savings > Equity Saving/.test(group), group.slice(0, 40))
+
+// Lending in another currency: Cash holds RWF and TL; lent in USD, it
+// holds USD now too, and the loan is in USD.
+await bob.page.click('text=＋ Lend money')
+await bob.page.fill('input[aria-label="Lent to"]', 'Aline')
+await bob.page.fill('input[aria-label="Amount lent"]', '5')
+await bob.page.click('.fp-form .pick-chip >> text=Cash')
+await bob.page.click('.fp-form .pick-chip >> text=USD')
+await bob.page.click('.fp-form .editor-save')
+await bob.page.waitForSelector('button[aria-label="Loan to Aline"]', { timeout: 5000 })
+const aline = (await bob.page.textContent('button[aria-label="Loan to Aline"]')).replace(/\s+/g, ' ')
+check('a loan can be in any currency', /USD 5/.test(aline), aline)
+const cashUsd = (await bob.page.locator('.fp-cur', { hasText: 'USD' }).first().textContent()).replace(/\s+/g, ' ')
+check('and the account takes that currency on', /USD 5/.test(cashUsd), cashUsd)
 
 // A category renamed: the chip changes, and the expenses under it follow.
 await openProfile(bob.page)

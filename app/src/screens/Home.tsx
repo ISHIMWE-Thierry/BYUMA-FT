@@ -177,7 +177,7 @@ export function Home({ app }: { app: App }) {
           style={{ borderColor: naming ? ACCENT : undefined }}
         />
         {isNew && (
-          <div className="note-new">“{note}” becomes a category when you record.</div>
+          <div className="note-new">New category: {note}</div>
         )}
 
         {/* Most recently used first. ＋ New names one right here. */}
@@ -249,7 +249,7 @@ function Streak({ app }: { app: App }) {
       : current + (current === 1 ? ' day' : ' days') + ' in a row'
   const sub =
     current > 0 && !today
-      ? 'one today keeps it going'
+      ? 'record today to keep it'
       : best > current
         ? 'best ' + best
         : current > 1

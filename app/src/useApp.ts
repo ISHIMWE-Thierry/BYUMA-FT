@@ -187,8 +187,11 @@ export interface AccForm {
   id: string | null
   name: string
   kind: Method
-  cur: string
+  /** The currencies it holds, the main one first. */
+  curs: string[]
   savings: boolean
+  /** Counted in the total balance (on unless switched off). */
+  counted: boolean
 }
 
 /** Money being lent: to whom, how much, from which account. */
@@ -196,6 +199,8 @@ export interface LoanForm {
   person: string
   amt: string
   accountId: string
+  /** Which of the account's currencies it was lent in. */
+  cur: string
 }
 
 export interface PhaseForm {
@@ -1150,9 +1155,12 @@ export function useApp() {
   const goBalance = useCallback(
     (from: Screen = 'position') => {
       const next: Record<string, string> = {}
+      // One field per currency an account holds, keyed "account|currency".
       for (const a of accounts) {
-        const held = data.balances[a.id]?.[a.cur]
-        next[a.id] = held ? String(held) : ''
+        for (const c of a.curs) {
+          const held = data.balances[a.id]?.[c]
+          next[a.id + '|' + c] = held ? String(held) : ''
+        }
       }
       setFBal(next)
       setAccForm(null)
@@ -1361,13 +1369,19 @@ export function useApp() {
     const vals: Record<string, Record<string, number>> = {}
     let anything = 0
     for (const a of accounts) {
-      const raw = (fBal[a.id] ?? '').trim()
-      if (raw && isNaN(Number(raw))) return fail('bal' + a.id, 'That is not a number.')
-      const n = Number(raw) || 0
-      vals[a.id] = { [a.cur]: n }
-      anything += n
+      vals[a.id] = {}
+      for (const c of a.curs) {
+        const key = a.id + '|' + c
+        const raw = (fBal[key] ?? '').trim()
+        if (raw && isNaN(Number(raw))) return fail('bal' + key, 'That is not a number.')
+        const n = Number(raw) || 0
+        vals[a.id][c] = n
+        anything += n
+      }
     }
-    if (anything <= 0) return fail('bal' + accounts[0].id, 'Enter at least one total.')
+    if (anything <= 0) {
+      return fail('bal' + accounts[0].id + '|' + accounts[0].curs[0], 'Enter at least one total.')
+    }
     const now = Date.now()
 
     freeze('Saving balance', FREEZE.saveBalance, () => {
@@ -1422,9 +1436,9 @@ export function useApp() {
       const on = selCurs.includes(code)
       if (on) {
         if (selCurs.length <= 1) return showToast('Keep at least one currency.')
-        // An account is in one currency; unpicking it would orphan the account.
-        const holder = accounts.find((a) => a.cur === code)
-        if (holder) return showToast(holder.name + ' is in ' + code + '. Change that account first.')
+        // Unpicking a currency an account holds would orphan that money.
+        const holder = accounts.find((a) => a.curs.includes(code))
+        if (holder) return showToast(holder.name + ' holds ' + code + '. Change that account first.')
         const next = selCurs.filter((x) => x !== code)
         setData((d) => ({
           ...d,
@@ -1693,14 +1707,24 @@ export function useApp() {
 
   /* ---------------- accounts ---------------- */
 
-  /** Open the form empty for a new account, or filled to change one. */
+  /**
+   * Open the form empty for a new account — a savings one when asked — or
+   * filled to change one.
+   */
   const openAccForm = useCallback(
-    (a?: Account) => {
+    (a?: Account, savings = false) => {
       setAccForm((cur) => {
         if (a && cur && cur.id === a.id) return null
         return a
-          ? { id: a.id, name: a.name, kind: a.kind, cur: a.cur, savings: !!a.savings }
-          : { id: null, name: '', kind: 'bank' as Method, cur: mainCur, savings: false }
+          ? {
+              id: a.id,
+              name: a.name,
+              kind: a.kind,
+              curs: a.curs.slice(),
+              savings: !!a.savings,
+              counted: !a.excluded,
+            }
+          : { id: null, name: '', kind: 'bank' as Method, curs: [mainCur], savings, counted: true }
       })
       clearErr()
     },
@@ -1716,32 +1740,34 @@ export function useApp() {
       (a) => a.id !== accForm.id && a.name.toLowerCase() === name.toLowerCase(),
     )
     if (clash) return fail('accname', 'You already have one with that name.')
-    const cur = selCurs.includes(accForm.cur) ? accForm.cur : mainCur
+    const curs = accForm.curs.filter((c) => selCurs.includes(c))
+    if (!curs.length) return fail('acccur', 'Pick at least one currency.')
+    // A currency taken off an account must not take money with it.
+    const was = accForm.id ? data.accounts.find((a) => a.id === accForm.id) : undefined
+    const dropped = (was?.curs ?? []).filter(
+      (c) => !curs.includes(c) && (data.balances[was!.id]?.[c] ?? 0) !== 0,
+    )
+    if (dropped.length) {
+      return fail('acccur', 'Set ' + name + ' ' + dropped[0] + ' to zero first, then take it off.')
+    }
+    const flags = {
+      ...(accForm.savings ? { savings: true } : {}),
+      ...(!accForm.counted ? { excluded: true } : {}),
+    }
 
     setData((d) => {
-      if (!accForm.id) {
-        const id = newId()
-        return {
-          ...d,
-          accounts: [
-            ...d.accounts,
-            { id, name, kind: accForm.kind, cur, ...(accForm.savings ? { savings: true } : {}) },
-          ],
-          balances: { ...d.balances, [id]: { [cur]: 0 } },
-        }
-      }
-      // A changed currency keeps the number: the money was always in that
-      // currency, it was only labelled wrong.
-      const was = d.accounts.find((a) => a.id === accForm.id)
-      const amount = was ? (d.balances[was.id]?.[was.cur] ?? 0) : 0
+      const id = accForm.id ?? newId()
+      const held = d.balances[id] ?? {}
+      const next: Account = { id, name, kind: accForm.kind, curs, ...flags }
       return {
         ...d,
-        accounts: d.accounts.map((a) =>
-          a.id === accForm.id
-            ? { id: a.id, name, kind: accForm.kind, cur, ...(accForm.savings ? { savings: true } : {}) }
-            : a,
-        ),
-        balances: { ...d.balances, [accForm.id]: { [cur]: amount } },
+        accounts: accForm.id
+          ? d.accounts.map((a) => (a.id === id ? next : a))
+          : [...d.accounts, next],
+        balances: {
+          ...d.balances,
+          [id]: Object.fromEntries(curs.map((c) => [c, held[c] ?? 0])),
+        },
       }
     })
     setAccForm(null)
@@ -1757,6 +1783,9 @@ export function useApp() {
       if (data.accounts.length <= 1) return showToast('Keep at least one account.')
       const held = Object.values(data.balances[a.id] ?? {}).some((v) => v !== 0)
       if (held) return showToast('Move what is in ' + a.name + ' to zero first.')
+      if (data.loans.some((l) => l.accountId === a.id && owed(l) > 0.005)) {
+        return showToast('Money lent from ' + a.name + ' is still owed.')
+      }
       setConfirm({
         title: 'Remove ' + a.name + '?',
         body: 'It holds nothing.',
@@ -1773,18 +1802,25 @@ export function useApp() {
         },
       })
     },
-    [data.accounts.length, data.balances, showToast],
+    [data.accounts.length, data.balances, data.loans, showToast],
   )
 
   /* ---------------- money lent ---------------- */
 
   const openLoanForm = useCallback(() => {
     setLoanForm((cur) =>
-      cur ? null : { person: '', amt: '', accountId: accounts[0]?.id ?? '' },
+      cur
+        ? null
+        : {
+            person: '',
+            amt: '',
+            accountId: accounts[0]?.id ?? '',
+            cur: accounts[0]?.curs[0] ?? mainCur,
+          },
     )
     setRepay(null)
     clearErr()
-  }, [accounts, clearErr])
+  }, [accounts, mainCur, clearErr])
 
   /** Lend: it leaves the account now, and is not an expense. */
   const saveLoan = useCallback(() => {
@@ -1795,17 +1831,28 @@ export function useApp() {
     if (v <= 0) return fail('lamt', 'Give it an amount.')
     const acc = accounts.find((a) => a.id === loanForm.accountId)
     if (!acc) return fail('lacc', 'Pick the account it came from.')
-    setData((d) => ({
-      ...d,
-      loans: [
-        { id: newId(), person, amt: v, accountId: acc.id, cur: acc.cur, at: Date.now(), repayments: [] },
-        ...d.loans,
-      ],
-    }))
+    const cur = selCurs.includes(loanForm.cur) ? loanForm.cur : acc.curs[0]
+    setData((d) => {
+      // Lent in a currency the account did not hold yet: it holds it now.
+      const adds = !acc.curs.includes(cur)
+      return {
+        ...d,
+        accounts: adds
+          ? d.accounts.map((a) => (a.id === acc.id ? { ...a, curs: [...a.curs, cur] } : a))
+          : d.accounts,
+        balances: adds
+          ? { ...d.balances, [acc.id]: { ...(d.balances[acc.id] ?? {}), [cur]: 0 } }
+          : d.balances,
+        loans: [
+          { id: newId(), person, amt: v, accountId: acc.id, cur, at: Date.now(), repayments: [] },
+          ...d.loans,
+        ],
+      }
+    })
     setLoanForm(null)
     clearErr()
-    showToast('Lent ' + fmtIn(v, acc.cur) + ' to ' + person + ', from ' + acc.name + '.', 'ok')
-  }, [loanForm, accounts, fail, clearErr, showToast, fmtIn])
+    showToast('Lent ' + fmtIn(v, cur) + ' to ' + person + ', from ' + acc.name + '.', 'ok')
+  }, [loanForm, accounts, selCurs, fail, clearErr, showToast, fmtIn])
 
   const openRepay = useCallback(
     (loanId: string) => {

@@ -130,18 +130,15 @@ describe('how an expense was paid', () => {
   })
 })
 
-describe('accounts are where the balance is — one currency each', () => {
-  it('moves a balance with nowhere named onto Cash, one account per currency', () => {
+describe('accounts are where the balance is', () => {
+  it('moves a balance with nowhere named onto Cash, in every currency it had', () => {
     const d = normalise({
       selCurs: ['RWF', 'USD'],
       mainCur: 'RWF',
       balances: { RWF: 840_000, USD: 1_240 } as never,
     })
-    expect(d.balances.cash).toEqual({ RWF: 840_000 })
-    expect(d.accounts.find((a) => a.id === 'cash')?.cur).toBe('RWF')
-    const usd = d.accounts.find((a) => a.cur === 'USD')
-    expect(usd?.name).toBe('Cash USD')
-    expect(d.balances[usd!.id]).toEqual({ USD: 1_240 })
+    expect(d.balances.cash).toEqual({ RWF: 840_000, USD: 1_240 })
+    expect(d.accounts.find((a) => a.id === 'cash')?.curs).toEqual(['RWF', 'USD'])
   })
 
   it('keeps a balance that already knows where it sits, and reads the currency off it', () => {
@@ -153,53 +150,91 @@ describe('accounts are where the balance is — one currency each', () => {
       ] as never,
     })
     expect(d.balances.ziraat).toEqual({ TL: 12_000 })
-    expect(d.accounts.map((a) => [a.id, a.cur])).toEqual([
-      ['cash', 'RWF'],
-      ['ziraat', 'TL'],
+    expect(d.accounts.map((a) => [a.id, a.curs])).toEqual([
+      ['cash', ['RWF']],
+      ['ziraat', ['TL']],
     ])
   })
 
   it('keeps the currency an account was saved with, even while it holds nothing', () => {
     const d = normalise({
       accounts: [{ id: 'alb', name: 'Albaraka', kind: 'bank', cur: 'TL' }],
-    })
-    expect(d.accounts[0].cur).toBe('TL')
+    } as never)
+    expect(d.accounts[0].curs).toEqual(['TL'])
     expect(d.balances.alb).toEqual({ TL: 0 })
   })
 
-  it('splits an account holding several currencies, losing nothing', () => {
+  it('keeps one Cash holding several currencies', () => {
     const d = normalise({
       selCurs: ['RWF', 'TL', 'USD'],
       mainCur: 'RWF',
-      accounts: [{ id: 'cash', name: 'Cash', kind: 'cash' }] as never,
+      accounts: [{ id: 'cash', name: 'Cash', kind: 'cash', curs: ['RWF', 'TL', 'USD'] }],
       balances: { cash: { RWF: 840_000, TL: 9_600, USD: 1_240 } },
     })
-    expect(d.accounts.map((a) => [a.name, a.cur])).toEqual([
-      ['Cash', 'RWF'],
-      ['Cash TL', 'TL'],
-      ['Cash USD', 'USD'],
-    ])
-    const total = Object.values(d.balances).flatMap((h) => Object.entries(h))
-    expect(total).toEqual([
-      ['RWF', 840_000],
-      ['TL', 9_600],
-      ['USD', 1_240],
-    ])
+    expect(d.accounts).toHaveLength(1)
+    expect(d.balances.cash).toEqual({ RWF: 840_000, TL: 9_600, USD: 1_240 })
   })
 
-  it('turns the pot a per-currency save wrote into accounts called Total', () => {
+  it('folds "Cash TL" and "Cash USD" back into Cash, money and loans with them', () => {
+    const d = normalise({
+      selCurs: ['RWF', 'TL', 'USD'],
+      mainCur: 'RWF',
+      accounts: [
+        { id: 'cash', name: 'Cash', kind: 'cash', cur: 'RWF' },
+        { id: 'cash-usd', name: 'Cash USD', kind: 'cash', cur: 'USD' },
+        { id: 'x1', name: 'Cash TL', kind: 'cash', cur: 'TL' },
+        { id: 'z', name: 'Ziraat', kind: 'bank', cur: 'TL' },
+      ],
+      balances: { cash: { RWF: 100 }, 'cash-usd': { USD: 5 }, x1: { TL: 40 }, z: { TL: 10 } },
+      loans: [{ id: 'l', person: 'Eric', amt: 20, accountId: 'x1', cur: 'TL', at: 1, repayments: [] }],
+    } as never)
+    expect(d.accounts.map((a) => [a.name, a.curs])).toEqual([
+      ['Cash', ['RWF', 'USD', 'TL']],
+      ['Ziraat', ['TL']],
+    ])
+    expect(d.balances.cash).toEqual({ RWF: 100, USD: 5, TL: 40 })
+    expect(d.loans[0].accountId).toBe('cash')
+  })
+
+  it('drops the Bank everyone started with while it is unused, and only then', () => {
+    const unused = normalise({
+      accounts: [
+        { id: 'cash', name: 'Cash', kind: 'cash', cur: 'RWF' },
+        { id: 'bank', name: 'Bank', kind: 'bank', cur: 'RWF' },
+      ],
+      balances: { cash: { RWF: 100 }, bank: { RWF: 0 } },
+    } as never)
+    expect(unused.accounts.map((a) => a.id)).toEqual(['cash'])
+    expect(unused.balances.bank).toBeUndefined()
+    const used = normalise({
+      accounts: [
+        { id: 'cash', name: 'Cash', kind: 'cash', cur: 'RWF' },
+        { id: 'bank', name: 'Bank', kind: 'bank', cur: 'RWF' },
+      ],
+      balances: { cash: { RWF: 100 }, bank: { RWF: 50 } },
+    } as never)
+    expect(used.accounts.map((a) => a.id)).toEqual(['cash', 'bank'])
+  })
+
+  it('keeps savings and accounts left out of the total', () => {
+    const d = normalise({
+      accounts: [{ id: 'eq', name: 'Equity Saving', kind: 'bank', curs: ['TL'], savings: true, excluded: true }],
+    })
+    expect(d.accounts[0]).toMatchObject({ savings: true, excluded: true })
+  })
+
+  it('turns the pot a per-currency save wrote into an account called Total', () => {
     const d = normalise({
       selCurs: ['RWF', 'TL'],
       mainCur: 'RWF',
       accounts: [{ id: 'cash', name: 'Cash', kind: 'cash' }] as never,
       balances: { cash: {}, all: { RWF: 800_000, TL: 300 } },
     })
-    expect(d.accounts.map((a) => [a.name, a.cur])).toEqual([
-      ['Cash', 'RWF'],
-      ['Total', 'RWF'],
-      ['Total TL', 'TL'],
+    expect(d.accounts.map((a) => [a.name, a.curs])).toEqual([
+      ['Cash', ['RWF']],
+      ['Total', ['RWF', 'TL']],
     ])
-    expect(d.balances.all).toEqual({ RWF: 800_000 })
+    expect(d.balances.all).toEqual({ RWF: 800_000, TL: 300 })
   })
 
   it('keeps money whose account is gone, under a stand-in', () => {
@@ -208,13 +243,10 @@ describe('accounts are where the balance is — one currency each', () => {
     expect(d.balances.gone.RWF).toBe(900)
   })
 
-  it('gives a new person Cash and Bank, in their main currency', () => {
-    expect(normalise(null).accounts.map((a) => [a.id, a.cur])).toEqual([
-      ['cash', 'RWF'],
-      ['bank', 'RWF'],
-    ])
+  it('gives a new person Cash, in their main currency', () => {
+    expect(normalise(null).accounts.map((a) => [a.id, a.curs])).toEqual([['cash', ['RWF']]])
     const tl = normalise({ selCurs: ['TL', 'RWF'], mainCur: 'TL' })
-    expect(tl.accounts.map((a) => a.cur)).toEqual(['TL', 'TL'])
+    expect(tl.accounts.map((a) => a.curs)).toEqual([['TL']])
   })
 
   it('reads a save from before check-ups as standing now, so old expenses do not come off twice', () => {

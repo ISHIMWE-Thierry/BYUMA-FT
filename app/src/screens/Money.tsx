@@ -16,21 +16,54 @@ const KINDS: { k: Method; label: string }[] = [
   { k: 'momo', label: 'Phone' },
 ]
 
+/** A switch row, as the forms use them. */
+function Switch({ label, hint, on, onToggle }: { label: string; hint?: string; on: boolean; onToggle: () => void }) {
+  return (
+    <div className="count-row">
+      <span>
+        <span className="toggle-label">{label}</span>
+        {hint && <span className="toggle-hint acc-switch-hint">{hint}</span>}
+      </span>
+      <button
+        type="button"
+        className="toggle"
+        role="switch"
+        aria-checked={on}
+        aria-label={label}
+        onClick={onToggle}
+        style={{
+          background: on ? ACCENT : 'rgba(20,22,31,.14)',
+          justifyContent: on ? 'flex-end' : 'flex-start',
+        }}
+      >
+        <span />
+      </button>
+    </div>
+  )
+}
+
 /**
- * The account form — a name, an icon, and the one currency it holds. Drops
- * in under the account being changed, or under the add link. Changing one
- * also offers to remove it.
+ * The account form — a name, an icon, the currencies it holds (Cash can
+ * hold several), whether it is savings, and whether it counts in the
+ * total. Drops in under the account being changed, or under an add link.
+ * Changing one also offers to remove it.
  */
 function AccFormBox({ app, inCard, account }: { app: App; inCard?: boolean; account?: Account }) {
   const form = app.accForm
   if (!form) return null
+  const toggleCur = (c: string) => {
+    const has = form.curs.includes(c)
+    const curs = has ? form.curs.filter((x) => x !== c) : [...form.curs, c]
+    app.setAccForm({ ...form, curs })
+    app.clearErr()
+  }
 
   return (
     <div className={inCard ? 'mini-form mini-form-card' : 'mini-form'}>
       <input
         className="field"
         type="text"
-        placeholder="What is it? Ziraat, Albaraka…"
+        placeholder={form.savings ? 'What is it? Equity Saving, a box…' : 'What is it? Ziraat, Albaraka…'}
         value={form.name}
         onChange={(e) => {
           app.setAccForm({ ...form, name: e.target.value })
@@ -59,28 +92,36 @@ function AccFormBox({ app, inCard, account }: { app: App; inCard?: boolean; acco
         })}
       </div>
 
-      <CurPick curs={app.selCurs} value={form.cur} onPick={(c) => app.setAccForm({ ...form, cur: c })} />
-
-      {/* Savings are counted in what you have, and shown apart from it. */}
-      <div className="count-row">
-        <span className="toggle-label">Savings account</span>
-        <button
-          type="button"
-          className="toggle"
-          role="switch"
-          aria-checked={form.savings}
-          aria-label="Savings account"
-          onClick={() => app.setAccForm({ ...form, savings: !form.savings })}
-          style={{
-            background: form.savings ? ACCENT : 'rgba(20,22,31,.14)',
-            justifyContent: form.savings ? 'flex-end' : 'flex-start',
-          }}
-        >
-          <span />
-        </button>
+      {/* Every currency it holds: one for a bank, several for cash. */}
+      <div className="acc-curs-label">Holds</div>
+      <div className="pick-row" style={{ marginTop: 6 }}>
+        {app.selCurs.map((c) => (
+          <button
+            key={c}
+            type="button"
+            className="pick-chip"
+            aria-pressed={form.curs.includes(c)}
+            style={pick(form.curs.includes(c), '#faf9fc', '#4b4f5e')}
+            onClick={() => toggleCur(c)}
+          >
+            {c}
+          </button>
+        ))}
       </div>
 
-      <FormError message={app.errField === 'accname' ? app.formError : ''} />
+      <Switch
+        label="Savings account"
+        on={form.savings}
+        onToggle={() => app.setAccForm({ ...form, savings: !form.savings })}
+      />
+      <Switch
+        label="Count in total balance"
+        hint={form.counted ? undefined : 'Shown, not counted.'}
+        on={form.counted}
+        onToggle={() => app.setAccForm({ ...form, counted: !form.counted })}
+      />
+
+      <FormError message={['accname', 'acccur'].includes(app.errField) ? app.formError : ''} />
       <div className="form-actions">
         <button type="button" className="editor-cancel" onClick={() => app.setAccForm(null)}>
           Cancel
@@ -102,83 +143,115 @@ function AccFormBox({ app, inCard, account }: { app: App; inCard?: boolean; acco
           style={{ background: ACCENT, borderColor: LINE }}
           onClick={app.saveAcc}
         >
-          {form.id ? 'Save changes' : 'Add account'}
+          {form.id ? 'Save changes' : form.savings ? 'Add savings' : 'Add account'}
         </button>
       </div>
     </div>
   )
 }
 
+/** One field: what an account holds in one currency. */
+function BalField({ app, a, c, label }: { app: App; a: Account; c: string; label: string }) {
+  const key = a.id + '|' + c
+  return (
+    <div className="bal-line-amt" style={{ borderColor: border(app, 'bal' + key) }}>
+      <span className="bal-line-cur">{c}</span>
+      <input
+        className="money-input"
+        type="text"
+        inputMode="decimal"
+        aria-label={label}
+        placeholder="0"
+        value={app.fBal[key] ? groupTyped(app.fBal[key]) : ''}
+        onChange={(e) => {
+          app.setFBal({ ...app.fBal, [key]: clean(e.target.value) })
+          app.clearErr()
+        }}
+      />
+    </div>
+  )
+}
+
+/** An account on Update balance: one field beside it, or one per currency under it. */
+function BalAccount({ app, a }: { app: App; a: Account }) {
+  const Icon = MICON[a.kind]
+  const form = app.accForm
+  const many = a.curs.length > 1
+  const meta = [
+    many ? null : a.curs[0],
+    a.excluded ? 'not counted' : null,
+    'tap to change',
+  ].filter(Boolean)
+  return (
+    <div className="plan-item">
+      <div className="bal-line">
+        <span className="acc-tile">
+          <Icon />
+        </span>
+        <button
+          type="button"
+          className="bal-line-name"
+          aria-label={'Change ' + a.name}
+          onClick={() => app.openAccForm(a)}
+        >
+          <span className="plan-name">{a.name}</span>
+          <span className="plan-date">{meta.join(' · ')}</span>
+        </button>
+        {!many && <BalField app={app} a={a} c={a.curs[0]} label={a.name + ' balance'} />}
+      </div>
+      {many && (
+        <div className="bal-curs">
+          {a.curs.map((c) => (
+            <BalField key={c} app={app} a={a} c={c} label={a.name + ' ' + c + ' balance'} />
+          ))}
+        </div>
+      )}
+      {form && form.id === a.id && <AccFormBox app={app} inCard account={a} />}
+    </div>
+  )
+}
+
 /**
- * Update balance: one line per account — its icon, its name, the currency
- * it holds, and what is in it now. "Albaraka, TL, 700." Tap a name to
- * change or remove the account; the add link makes a new one. One Save
- * takes the whole check-up.
+ * Update balance: every account with what it holds now — one field for a
+ * bank in TL, one per currency for a Cash that holds several. Accounts
+ * first, savings after, each with its own add link. Tap a name to change
+ * or remove it. One Save takes the lot.
  */
 export function Balance({ app }: { app: App }) {
   const { data, selCurs, mainCur, accounts } = app
   const rateRows = selCurs.filter((c) => c !== mainCur)
   const form = app.accForm
+  const everyday = accounts.filter((a) => !a.savings)
+  const savings = accounts.filter((a) => a.savings)
 
-  // What is typed, added up in the main currency, so it answers before Save.
-  const together = accounts.reduce(
-    (s, a) => s + convert(data.rates, Number(app.fBal[a.id]) || 0, a.cur, mainCur),
-    0,
-  )
+  // What is typed and counted, added up in the main currency, so it
+  // answers before Save.
+  const together = accounts
+    .filter((a) => !a.excluded)
+    .reduce(
+      (s, a) =>
+        s +
+        a.curs.reduce(
+          (t, c) => t + convert(data.rates, Number(app.fBal[a.id + '|' + c]) || 0, c, mainCur),
+          0,
+        ),
+      0,
+    )
 
   return (
     <div className="page">
       <div className="headline-26">What do you have now?</div>
       <div className="helper mt-9">
-        {data.balancesAt > 0
-          ? 'Enter what each one really holds. Spending recorded after this comes off it.'
-          : 'Enter what each one holds. From here, spending comes off it by itself.'}
+        What each account holds now.
       </div>
 
-      <div className="list-card mt-14">
-        {accounts.map((a) => {
-          const Icon = MICON[a.kind]
-          return (
-            <div className="plan-item" key={a.id}>
-              <div className="bal-line">
-                <span className="acc-tile">
-                  <Icon />
-                </span>
-                <button
-                  type="button"
-                  className="bal-line-name"
-                  aria-label={'Change ' + a.name}
-                  onClick={() => app.openAccForm(a)}
-                >
-                  <span className="plan-name">{a.name}</span>
-                  <span className="plan-date">
-                    {a.cur}
-                    {a.savings ? ' · savings' : ''} · tap to change
-                  </span>
-                </button>
-                <div className="bal-line-amt" style={{ borderColor: border(app, 'bal' + a.id) }}>
-                  <span className="bal-line-cur">{a.cur}</span>
-                  <input
-                    className="money-input"
-                    type="text"
-                    inputMode="decimal"
-                    aria-label={a.name + ' balance'}
-                    placeholder="0"
-                    value={app.fBal[a.id] ? groupTyped(app.fBal[a.id]) : ''}
-                    onChange={(e) => {
-                      app.setFBal({ ...app.fBal, [a.id]: clean(e.target.value) })
-                      app.clearErr()
-                    }}
-                  />
-                </div>
-              </div>
-              {form && form.id === a.id && <AccFormBox app={app} inCard account={a} />}
-            </div>
-          )
-        })}
+      <div className="section-label">Accounts</div>
+      <div className="list-card">
+        {everyday.map((a) => (
+          <BalAccount key={a.id} app={app} a={a} />
+        ))}
       </div>
-
-      {form && form.id === null ? (
+      {form && form.id === null && !form.savings ? (
         <AccFormBox app={app} />
       ) : (
         <button type="button" className="extra-link mt-14" onClick={() => app.openAccForm()}>
@@ -186,10 +259,30 @@ export function Balance({ app }: { app: App }) {
         </button>
       )}
 
+      <div className="section-label">Savings</div>
+      {savings.length > 0 && (
+        <div className="list-card">
+          {savings.map((a) => (
+            <BalAccount key={a.id} app={app} a={a} />
+          ))}
+        </div>
+      )}
+      {form && form.id === null && form.savings ? (
+        <AccFormBox app={app} />
+      ) : (
+        <button
+          type="button"
+          className="extra-link mt-14"
+          onClick={() => app.openAccForm(undefined, true)}
+        >
+          ＋ Add a savings account
+        </button>
+      )}
+
       <FormError message={app.errField.startsWith('bal') ? app.formError : ''} />
 
       <div className="bal-together">
-        <span>Together</span>
+        <span>Counted in total</span>
         <span>{app.fmtIn(together, mainCur)}</span>
       </div>
 
@@ -213,7 +306,7 @@ export function Balance({ app }: { app: App }) {
         </div>
       )}
 
-      <div className="helper">Replaces the old totals. Rates are estimates you can edit.</div>
+      <div className="helper">Rates are estimates. Edit any.</div>
 
       <button
         type="button"
