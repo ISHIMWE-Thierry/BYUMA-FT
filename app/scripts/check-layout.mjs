@@ -334,6 +334,11 @@ for (const device of DEVICES) {
   await page.click('.sel-save')
   await page.waitForSelector('.phase-card', { timeout: 8000 })
   await shoot(page, device, '6.4-history-phase')
+  // Scrolled: the summary stays pinned over the timeline.
+  await page.evaluate(() => document.querySelector('.scroll').scrollTo(0, 99999))
+  await page.waitForTimeout(250)
+  await shoot(page, device, '6.4-history-pinned')
+  await page.evaluate(() => document.querySelector('.scroll').scrollTo(0, 0))
   await page.click('.phase-card-btn >> text=＋ Add')
   await page.waitForSelector('.phase-rec', { timeout: 8000 })
   await page.fill('.phase-rec input[aria-label="Amount"]', '700')

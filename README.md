@@ -455,22 +455,25 @@ A phase is a stretch of days with a name — a trip, your months in Rwanda,
 a semester. There is one version of the app and phases are part of it;
 the old Pro switch is gone.
 
-**History is cut into phases and months.** Where you made a phase, the
-list shows it; everywhere else it falls into months, newest first. The
-strip along the top carries each one's name, and the one you pick shows
-its total and how many expenses it holds.
+**History is everything, by month and day.** Each month carries its
+total, each day its own, newest first. Tap an expense to change it; the
+cross deletes it, after asking.
 
-**Start one from today.** In History, **＋ Start a phase**, a name, Save.
-From then on everything you record falls into it, and its card at the top
-of History keeps the running total. **End today** closes it, and the next
-records go back to their months. Only one phase runs at a time. A phase
+**Phases sit in the strip along the top**, led by **＋**. Tap ＋, give it
+a name, and **Start it**: from then on everything you record falls into
+it, and **End today** on its card closes it. Give it a start date in the
+past and an end date, and it is drawn around days already lived — last
+semester can be named today. Only one phase runs at a time. A phase
 starts on a day, not at a minute, so one begun today also holds what you
 recorded earlier today.
 
-**Or draw one around days already lived.** **Analytics → Phases → ＋ Add
-a phase by dates** takes a name and two dates; expenses fall in by their
-date, so last summer can be named today. That screen is also where a
-phase is read in full — days, average per day, how it was paid, what it
+**Picking a phase pins its summary** — total, number of expenses, ＋ Add,
+End today, Details — over the timeline. The timeline itself stays whole:
+the phase's days are marked with its name, the rest step back, and the
+view moves to its newest day. Tap the chip again, or the cross on the
+card, to let it go.
+
+**Analytics → Phases** is where a phase is read in full — days, average per day, how it was paid, what it
 went on — and edited, ended or removed.
 
 **Adding an expense straight into a phase.** **＋ Add** on the phase's
