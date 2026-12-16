@@ -177,7 +177,12 @@ with RWF, TL and USD is one account with a field for each on Update
 balance. Everyone starts with **Cash** in their main currency;
 **＋ Add an account** names another and picks what it holds, and tapping a
 name changes or removes it. **＋ Add a savings account** does the same for
-savings, which are listed apart. Switch off **Count in total balance** for
+savings, which are listed apart. An account holding money can still change
+its currency: swapping one for another (RWF for USD) moves the amount
+across, ready to correct; taking off one of several converts its money into
+the first at today's rates. It can be removed too — the confirm says what
+it holds, and that leaves the total with it — unless a loan or debt still
+runs through it. Switch off **Count in total balance** for
 an account you want to see but not spend from; it is left out of Total
 balances and Spendable. An older save with "Cash" and "Cash TL" is read as
 one Cash account, and an unused, empty "Bank" is dropped. Accounts are for

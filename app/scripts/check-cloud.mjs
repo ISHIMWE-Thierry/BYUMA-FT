@@ -528,8 +528,35 @@ const inSavings = await bob.page.evaluate(() => {
   return !!label && !!field && !!(label.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING)
 })
 check('savings sit in their own group', inSavings)
+await bob.page.fill('input[aria-label="Equity Saving balance"]', '100000')
+await bob.page.click('.btn-save')
+await bob.page.waitForSelector('text=What you have', { timeout: 10000 })
+const withSaving = await totalOf()
+
+// An account holding money can still change its currency: RWF swapped for
+// USD carries the amount across, and the field follows.
+await bob.page.click('.card-footer-btn >> text=Update balance')
+await bob.page.click('button[aria-label="Change Equity Saving"]')
+await bob.page.click('.mini-form-card .pick-chip >> text=USD')
+await bob.page.click('.mini-form-card .pick-chip >> text=RWF')
+await bob.page.click('.mini-form-card >> text=Save changes')
+await bob.page.waitForSelector('.mini-form-card', { state: 'detached', timeout: 5000 })
+const eqCur = (await bob.page.textContent('.bal-line:has(button[aria-label="Change Equity Saving"]) .bal-line-cur')).trim()
+const eqVal = await bob.page.inputValue('input[aria-label="Equity Saving balance"]')
+check('an account holding money can change its currency', eqCur === 'USD' && eqVal.replace(/\D/g, '') === '100000', `${eqCur} ${eqVal}`)
+
+// …and can be removed, the confirm saying what it holds.
+await bob.page.click('button[aria-label="Change Equity Saving"]')
+await bob.page.click('button[aria-label="Remove Equity Saving"]')
+await bob.page.waitForSelector('.sheet', { timeout: 5000 })
+const sheet = (await bob.page.textContent('.sheet-body')).replace(/\s+/g, ' ')
+check('an account holding money can be removed, after saying so', /USD 100,000/.test(sheet), sheet)
+await bob.page.click('.sheet-go')
+await bob.page.waitForSelector('input[aria-label="Equity Saving balance"]', { state: 'detached', timeout: 5000 })
 await bob.page.click('button[aria-label="Back"]')
 await bob.page.waitForSelector('text=What you have', { timeout: 10000 })
+const afterRemove = await totalOf()
+check('and its money leaves the total with it', withSaving - afterRemove === 100000, `${withSaving} → ${afterRemove}`)
 
 // Lending in another currency: Cash holds RWF and TL; lent in USD, it
 // holds USD now too, and the loan is in USD.
