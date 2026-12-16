@@ -14,6 +14,7 @@ import { Tour } from './screens/Tour'
 import { Home } from './screens/Home'
 import { History } from './screens/History'
 import { Stats } from './screens/Stats'
+import { Position } from './screens/Position'
 import { Balance, PlansScreen } from './screens/Money'
 import { Categories, Currencies } from './screens/Currencies'
 import {
@@ -28,6 +29,7 @@ import { ErrorScreen } from './screens/ErrorScreen'
 const TITLES: Record<string, ReactNode> = {
   home: <Wordmark />,
   stats: 'ANALYTICS',
+  position: 'FINANCES',
   profile: 'PROFILE',
   name: 'YOUR NAME',
   email: 'EMAIL',
@@ -76,7 +78,7 @@ export default function App() {
   // The destinations reachable from the tab bar. Everything else —
   // Profile included, which opens from the avatar on Home — is something
   // you stepped into, and keeps the back chevron instead.
-  const TABS: Tab[] = ['home', 'history', 'stats']
+  const TABS: Tab[] = ['home', 'history', 'stats', 'position']
   const onTab = (TABS as string[]).includes(screen)
 
   return (
@@ -108,6 +110,7 @@ export default function App() {
           {screen === 'home' && <Home app={app} />}
           {screen === 'history' && <History app={app} />}
           {screen === 'stats' && <Stats app={app} />}
+          {screen === 'position' && <Position app={app} />}
           {screen === 'balance' && <Balance app={app} />}
           {screen === 'plans' && <PlansScreen app={app} />}
           {screen === 'curs' && <Currencies app={app} />}

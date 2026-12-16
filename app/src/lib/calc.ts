@@ -576,3 +576,47 @@ export function recentCats(cats: string[], items: Expense[]): string[] {
     .sort((a, b) => b.t - a.t || a.ix - b.ix)
     .map((x) => x.c)
 }
+
+/** Days in a month, from its index (year × 12 + month). */
+export function daysInMonth(index: number): number {
+  return new Date(Math.floor(index / 12), (index % 12) + 1, 0).getDate()
+}
+
+export interface MonthCompare {
+  total: number
+  /** The month before, to the same day while this one is still running. */
+  before: number
+  /** Whether anything at all was recorded the month before. */
+  hasBefore: boolean
+  /** What went a day: over the days so far, or the whole month once over. */
+  perDay: number
+  count: number
+}
+
+/**
+ * One month against the one before. While the month is still running it is
+ * measured against the month before up to the same day, so half a month is
+ * never set against a whole one.
+ */
+export function compareMonths(
+  rates: Record<string, number>,
+  items: Expense[],
+  month: number,
+  display: string,
+  now: number = Date.now(),
+): MonthCompare {
+  const of = (ix: number) => items.filter((i) => monthIndex(i.at) === ix)
+  const mine = of(month)
+  const prev = of(month - 1)
+  const current = month === monthIndex(now)
+  const day = new Date(now).getDate()
+  const prevSoFar = current ? prev.filter((i) => new Date(i.at).getDate() <= day) : prev
+  const total = sumIn(rates, mine, display)
+  return {
+    total,
+    before: sumIn(rates, prevSoFar, display),
+    hasBefore: prev.length > 0,
+    perDay: total / (current ? day : daysInMonth(month)),
+    count: mine.length,
+  }
+}

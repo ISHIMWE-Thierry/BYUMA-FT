@@ -14,10 +14,9 @@ import type {
   ToastState,
   UserData,
 } from './types'
-import { clean, fmt as fmtMoney, MINUS, toNumber } from './lib/money'
+import { clean, fmt as fmtMoney, toNumber } from './lib/money'
 import { BASE_CURS, estRate, fetchRates, withRate } from './lib/rates'
 import {
-  checkupDiff,
   countedIncome,
   countedItems,
   dueSoon,
@@ -737,7 +736,7 @@ export function useApp() {
   )
 
   const goBack = useCallback(() => {
-    go(screen === 'stats' || screen === 'profile' ? 'home' : back)
+    go(['stats', 'position', 'profile'].includes(screen) ? 'home' : back)
   }, [go, screen, back])
 
   /* ---------------- the phone's back button ---------------- */
@@ -1134,7 +1133,7 @@ export function useApp() {
   // in, but the empty home screen also offers it to a person who has not set
   // a balance yet. One field per account, starting at what it held.
   const goBalance = useCallback(
-    (from: Screen = 'stats') => {
+    (from: Screen = 'position') => {
       const next: Record<string, string> = {}
       for (const a of accounts) {
         const held = data.balances[a.id]?.[a.cur]
@@ -1157,7 +1156,7 @@ export function useApp() {
     setFSafety(data.safety.amt ? String(data.safety.amt) : '')
     clearErr()
     setScreen('plans')
-    setBack('stats')
+    setBack('position')
   }, [data.safety.amt, clearErr])
 
   /**
@@ -1340,9 +1339,8 @@ export function useApp() {
   }, [])
 
   /**
-   * A check-up. What is entered replaces the balance, and the gap between it
-   * and what the records expected is kept: plus is money that came in
-   * unrecorded, minus is spending that never got recorded.
+   * What each account holds now. It replaces the balances, and spending
+   * recorded from here on comes off them.
    */
   const saveBalance = useCallback(() => {
     const vals: Record<string, Record<string, number>> = {}
@@ -1355,35 +1353,15 @@ export function useApp() {
       anything += n
     }
     if (anything <= 0) return fail('bal' + accounts[0].id, 'Enter at least one total.')
-
-    // Every currency any account holds, so nothing is left out of the sum.
-    const codes = [...new Set([...selCurs, ...accounts.map((a) => a.cur)])]
-    const { diff, total } = checkupDiff(data, vals, codes)
     const now = Date.now()
-    const moved = codes.filter((c) => Math.round(diff[c]) !== 0)
-    const first = data.balancesAt === 0
 
     freeze('Saving balance', FREEZE.saveBalance, () => {
-      setData((d) => ({
-        ...d,
-        balances: vals,
-        balancesAt: now,
-        // The first check-up has nothing to compare against.
-        checkups: first ? d.checkups : [{ id: newId(), at: now, diff, total }, ...d.checkups],
-      }))
-      setScreen('stats')
-      showToast(
-        first || !moved.length
-          ? 'Balance updated. Everything matches your records.'
-          : 'Balance updated. Unrecorded: ' +
-              moved
-                .map((c) => (diff[c] > 0 ? '+' : MINUS) + fmtIn(Math.abs(diff[c]), c))
-                .join(', ') +
-              '.',
-        first || !moved.length ? 'ok' : 'warn',
-      )
+      setData((d) => ({ ...d, balances: vals, balancesAt: now }))
+      setScreen('position')
+      setBack('home')
+      showToast('Balance updated.', 'ok')
     })
-  }, [data, accounts, selCurs, fBal, fail, freeze, showToast, fmtIn])
+  }, [accounts, fBal, fail, freeze, showToast])
 
   /* ---------------- rates ---------------- */
 

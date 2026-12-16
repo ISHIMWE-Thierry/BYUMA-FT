@@ -199,26 +199,25 @@ check('the old expense survived the move', carried.includes('7,700'), carried.tr
 const cleaned = await old.page.evaluate(() => localStorage.getItem('byuma.accounts.v1'))
 check('the phone-only copy was cleared afterwards', cleaned === null)
 
-console.log('\n5. A check-up measures what moved unrecorded')
-// Bob has recorded 2,400 + 12,500 (alice, same account) + 600 = 15,500 in
-// RWF since the account began. A first check-up of 840,000 becomes the
-// balance; the second, 800,000 after a further 900 recorded, is 39,100
-// short of what the records expect.
-await bob.page.click('.tab >> text="Analytics"')
+console.log('\n5. The balance, entered on Finances, and the spending since')
+// A balance of 840,000 entered by hand becomes the balance; 900 recorded
+// after it comes off; entering 800,000 later simply replaces it — no
+// check-up is kept any more.
+await bob.page.click('.tab >> text="Finances"')
 await bob.page.waitForSelector('text=Update balance', { timeout: 10000 })
 await bob.page.click('.card-footer-btn >> text=Update balance')
 await bob.page.waitForSelector('input[aria-label="Cash balance"]', { timeout: 10000 })
 await bob.page.fill('input[aria-label="Cash balance"]', '840000')
 await bob.page.click('.btn-save')
-await bob.page.waitForSelector('text=Where the money went', { timeout: 10000 })
+await bob.page.waitForSelector('text=What you have', { timeout: 10000 })
 await bob.page.waitForTimeout(1500)
 const afterFirst = (await bob.page.textContent('.card-balance')).replace(/\s+/g, ' ')
-check('the first check-up becomes the balance', /840,000/.test(afterFirst), afterFirst.slice(0, 60))
+check('the entered balance becomes the balance', /840,000/.test(afterFirst), afterFirst.slice(0, 60))
 
 await bob.page.click('.tab >> text="Home"')
 await bob.page.waitForSelector('.amount-display')
 await record(bob.page, '900', 'Cash')
-await bob.page.click('.tab >> text="Analytics"')
+await bob.page.click('.tab >> text="Finances"')
 await bob.page.waitForSelector('text=Update balance', { timeout: 10000 })
 const running = (await bob.page.textContent('.card-balance')).replace(/\s+/g, ' ')
 check('spending since comes off it', /839,100/.test(running), running.slice(0, 60))
@@ -227,16 +226,16 @@ await bob.page.click('.card-footer-btn >> text=Update balance')
 await bob.page.waitForSelector('input[aria-label="Cash balance"]', { timeout: 10000 })
 await bob.page.fill('input[aria-label="Cash balance"]', '800000')
 await bob.page.click('.btn-save')
-await bob.page.waitForSelector('text=Check-ups', { timeout: 10000 })
-const checkupText = (await bob.page.textContent('.checkup-row')).replace(/\s+/g, ' ')
-check('the second check-up keeps the unrecorded difference', /39,100/.test(checkupText), checkupText)
+await bob.page.waitForSelector('text=What you have', { timeout: 10000 })
+const second = (await bob.page.textContent('.card-balance')).replace(/\s+/g, ' ')
+check('a new balance simply replaces it', /800,000/.test(second), second.slice(0, 60))
 await bob.page.waitForTimeout(1500)
 const cuDoc = await (await fetch(`${REST}/users`, { headers: { Authorization: 'Bearer owner' } })).json()
 const cuDiffs = (cuDoc.documents ?? [])
   .flatMap((d) => d.fields?.checkups?.arrayValue?.values ?? [])
   .map((v) => v.mapValue.fields.diff?.mapValue?.fields?.RWF)
   .map((f) => Number(f?.integerValue ?? f?.doubleValue))
-check('and it reached Firestore', cuDiffs.includes(-39100), cuDiffs.join(', '))
+check('and no check-up is kept', cuDiffs.length === 0, cuDiffs.join(', ') || 'none')
 
 console.log('\n6. Accounts for the balance, a started phase, income received, a way of paying hidden')
 // An account named on the Balance screen holds part of the balance, in
@@ -253,16 +252,23 @@ await bob.page.fill('input[aria-label="Ziraat balance"]', '100000')
 const together = (await bob.page.textContent('.bal-together')).replace(/\s+/g, ' ')
 check('the lines add up before Save', /900,000/.test(together), together)
 await bob.page.click('.btn-save')
-await bob.page.waitForSelector('text=Where the money went', { timeout: 10000 })
+await bob.page.waitForSelector('text=What you have', { timeout: 10000 })
 await bob.page.waitForTimeout(300)
 const withZiraat = (await bob.page.textContent('.card-balance')).replace(/\s+/g, ' ')
 check('the account is in the one balance', /900,000/.test(withZiraat), withZiraat.slice(0, 60))
-// The check-ups sit at the foot of Analytics, under Day by day.
+// Analytics is about spending, phases last; the balance is not on it.
+await bob.page.click('.tab >> text="Analytics"')
+await bob.page.waitForSelector('text=Where the money went', { timeout: 10000 })
+check('Analytics carries no balance card', (await bob.page.locator('.card-balance').count()) === 0)
 const order = await bob.page.evaluate(() => {
   const labels = [...document.querySelectorAll('.section-label')].map((el) => el.textContent.trim())
   return labels.join(' > ')
 })
-check('check-ups come after Day by day', /Day by day > Check-ups$/.test(order), order)
+check(
+  'spending first, then days and months, phases last',
+  order === 'How it was paid > By category > Day by day > Month by month > Phases',
+  order,
+)
 
 // A phase started from History takes what is recorded from now on.
 await bob.page.click('.tab >> text="History"')
@@ -362,11 +368,11 @@ await bob.page.click('.tab >> text="Analytics"')
 await bob.page.waitForSelector('.bar-col[aria-pressed="true"]', { timeout: 10000 })
 const todayBar = (await bob.page.textContent('.bar-col[aria-pressed="true"]')).replace(/\s+/g, ' ')
 check('but the graph still draws it', /22,100/.test(todayBar), todayBar)
-const monthCard = (await bob.page.textContent('.card-month')).replace(/\s+/g, ' ')
-check('while Spent this month leaves it out', /RWF 0$/.test(monthCard), monthCard)
+const monthCard = (await bob.page.textContent('.card-month .figure-42')).trim()
+check('while Spent this month leaves it out', monthCard === 'RWF 0', monthCard)
 
 // Expected income: Received puts it in the balance.
-await bob.page.click('.tab >> text="Analytics"')
+await bob.page.click('.tab >> text="Finances"')
 await bob.page.waitForSelector('text=Update balance', { timeout: 10000 })
 await bob.page.click('.card-footer-btn >> text=Plans')
 await bob.page.waitForSelector('text=Expected income', { timeout: 10000 })
@@ -378,8 +384,8 @@ await bob.page.waitForSelector('button[aria-label="Received Salary"]', { timeout
 await bob.page.click('button[aria-label="Received Salary"]')
 await bob.page.waitForSelector('text=received', { timeout: 5000 })
 await bob.page.click('button[aria-label="Back"]')
-await bob.page.waitForSelector('text=Where the money went', { timeout: 10000 })
-// 900,000 at the check-up, less the 5,000 and 700 recorded since, plus 50,000.
+await bob.page.waitForSelector('text=What you have', { timeout: 10000 })
+// 900,000 entered, less the 5,000 and 700 recorded since, plus 50,000.
 const withIncome = (await bob.page.textContent('.card-balance')).replace(/\s+/g, ' ')
 check('received income is in the balance', /944,300/.test(withIncome), withIncome.slice(0, 60))
 
@@ -391,8 +397,8 @@ await bob.page.fill('input[aria-label="Where it came from"]', 'Client')
 await bob.page.click('.income-card .editor-save')
 await bob.page.waitForSelector('.recent-row >> text=Client', { timeout: 5000 })
 check('income recorded on Home shows in Recent', true)
-await bob.page.click('.tab >> text="Analytics"')
-await bob.page.waitForSelector('text=Where the money went', { timeout: 10000 })
+await bob.page.click('.tab >> text="Finances"')
+await bob.page.waitForSelector('text=What you have', { timeout: 10000 })
 const withRecorded = (await bob.page.textContent('.card-balance')).replace(/\s+/g, ' ')
 check('and it is in the balance', /954,300/.test(withRecorded), withRecorded.slice(0, 60))
 

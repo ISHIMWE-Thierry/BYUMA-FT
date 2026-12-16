@@ -112,8 +112,8 @@ export function Balance({ app }: { app: App }) {
       <div className="headline-26">What do you have now?</div>
       <div className="helper mt-9">
         {data.balancesAt > 0
-          ? 'Enter what there really is. The gap from your records is kept as a check-up.'
-          : 'Your first check-up. From here, spending comes off it by itself.'}
+          ? 'Enter what each one really holds. Spending recorded after this comes off it.'
+          : 'Enter what each one holds. From here, spending comes off it by itself.'}
       </div>
 
       <div className="list-card mt-14">

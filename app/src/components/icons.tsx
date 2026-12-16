@@ -272,3 +272,15 @@ export const InIcon = () => (
     <path d="M10 3.5v10M5.5 9.5 10 14l4.5-4.5M4 16.5h12" />
   </svg>
 )
+
+/** A wallet, for Finances: what there is and what it is set aside for. */
+export const WalletIcon = ({ on = false }) => (
+  <svg
+    width="21" height="21" viewBox="0 0 22 22" fill="none" stroke="currentColor"
+    strokeWidth={on ? 2.2 : 1.6} strokeLinecap="round" strokeLinejoin="round"
+  >
+    <path d="M4 7.2c0-1.4 1.1-2.4 2.4-2.4h9.2v2.4" />
+    <rect x="4" y="7.2" width="14.4" height="10.4" rx="2.4" />
+    <path d="M18.4 11h-3.2a1.4 1.4 0 0 0 0 2.8h3.2" />
+  </svg>
+)

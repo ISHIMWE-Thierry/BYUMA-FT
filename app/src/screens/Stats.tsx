@@ -2,18 +2,23 @@ import { useEffect, useRef, useState } from 'react'
 import type { App } from '../useApp'
 import {
   amountIn,
+  compareMonths,
   DAY,
   sumFrom,
   dayOffset,
   dayStamp,
-  monthItems,
+  monthIndex,
+  monthLabel,
+  monthName,
+  phaseItems,
+  shortDate,
+  sortPhases,
   sumIn,
   topCategories,
 } from '../lib/calc'
-import { MINUS } from '../lib/money'
-import { ChevronRight, WarnIcon } from '../components/icons'
-import { ACCENT, ChipScroller, DANGER, HideEye, VIOLET, pick } from '../components/ui'
-import { mixColour } from './Home'
+import { ChevronLeft, ChevronRight } from '../components/icons'
+import { ACCENT, ChipScroller, DANGER, HideEye, pick } from '../components/ui'
+import { INCOME, mixColour } from './Home'
 
 export function CurrencyTabs({ app, flush }: { app: App; flush?: boolean }) {
   return (
@@ -33,124 +38,126 @@ export function CurrencyTabs({ app, flush }: { app: App; flush?: boolean }) {
   )
 }
 
+/** "December", from a month index. */
+const fullMonth = (index: number) => monthLabel(index).split(' ')[0]
+
+/** How many months the comparison strip shows. */
+const MONTHS_SHOWN = 6
+
+/**
+ * Analytics: where the money went, and nothing else. One month at a time —
+ * this one unless another is picked — compared with the month before, then
+ * broken down by how it was paid and by category. Under that, every day and
+ * the last months side by side, and the phases, last, for whoever keeps
+ * them. Balances and plans live on Finances.
+ *
+ * Totals leave out any phase kept off the books; the day strip draws
+ * everything, as it always has.
+ */
 export function Stats({ app }: { app: App }) {
-  const { data, activeCur, balance, plansOff, safetyOff, incomeIn, spend, mainCur, selCurs } = app
+  const { data, mainCur } = app
   const rates = data.rates
-
-  // Last months: the design's bars, or a line that records every single day.
-  const [monthsView, setMonthsView] = useState<'bars' | 'graph'>('bars')
-
-  const red = app.shortfall > 0
-  const violet = !red && spend < 0
-
-  // Each figure hides on its own: the balance card and This month keep
-  // separate eyes, and the breakdowns below stay readable either way.
-  const { hideBal, hideMonth } = data.settings
-  const m = (s: string) => (hideBal ? '••••••' : s)
-
-  const cells = [
-    { label: 'Balance', text: app.fmtIn(balance, activeCur), color: '#4b4f5e' },
-    { label: 'Plans', text: MINUS + ' ' + app.fmtIn(plansOff, activeCur), color: DANGER },
-    { label: 'Safety net', text: MINUS + ' ' + app.fmtIn(safetyOff, activeCur), color: VIOLET },
-    ...(incomeIn > 0
-      ? [{ label: 'Income counted', text: '+ ' + app.fmtIn(incomeIn, activeCur), color: ACCENT }]
-      : []),
-  ]
-
-  // Totals leave out any phase kept off the books; the day strips below
-  // draw everything.
+  const now = Date.now()
+  const thisMonth = monthIndex(now)
   const counted = app.counted
-  const month = monthItems(counted)
-  const monthTotal = sumIn(rates, month, mainCur)
-  const total = sumIn(rates, counted, mainCur) || 1
+  const firstMonth = data.items.length
+    ? Math.min(...data.items.map((i) => monthIndex(i.at)))
+    : thisMonth
 
-  const cats = topCategories(rates, counted, mainCur, (i) => i.note || app.methodName(i.method))
+  const [picked, setPicked] = useState(thisMonth)
+  const month = Math.min(Math.max(picked, firstMonth), thisMonth)
+  const [daysView, setDaysView] = useState<'bars' | 'graph'>('bars')
+  const { hideMonth } = data.settings
+  const h = (s: string) => (hideMonth ? '••••••' : s)
+
+  const inMonth = (ix: number) => counted.filter((i) => monthIndex(i.at) === ix)
+  const items = inMonth(month)
+  const current = month === thisMonth
+  const { total, before, hasBefore, perDay } = compareMonths(rates, counted, month, mainCur, now)
+  const diff = total - before
+  const compare = !hasBefore
+    ? ''
+    : Math.round(diff) === 0
+      ? 'The same as ' + fullMonth(month - 1) + (current ? ' by this day' : '')
+      : app.fmt(Math.abs(diff)) +
+        (diff < 0 ? ' less' : ' more') +
+        ' than ' +
+        fullMonth(month - 1) +
+        (current ? ' by this day' : '')
+
+  const base = total || 1
+  const cats = topCategories(rates, items, mainCur, (i) => i.note || app.methodName(i.method))
   const catMax = cats.length ? cats[0].value : 1
 
-  const checkups = data.checkups.slice(0, 6)
+  // The last few months, oldest first, for the side-by-side.
+  const months: { index: number; value: number }[] = []
+  for (let ix = Math.max(firstMonth, thisMonth - MONTHS_SHOWN + 1); ix <= thisMonth; ix++) {
+    months.push({ index: ix, value: sumIn(rates, inMonth(ix), mainCur) })
+  }
+  const monthMax = Math.max(...months.map((m) => m.value), 1)
+
+  const phases = sortPhases(data.phases).slice(0, 3)
 
   return (
     <div className="page">
       <div className="headline-30">Where the money went</div>
 
-      <CurrencyTabs app={app} />
-
-      {/* ---------------- the balance card ---------------- */}
-      <div className="card card-balance">
-        <div className="label-eye">
-          <span className="label-sm">Spendable</span>
-          <HideEye hidden={hideBal} onToggle={() => app.setSetting('hideBal')} />
-        </div>
-        <div
-          className="figure-42"
-          style={{ color: red ? DANGER : violet ? VIOLET : '#14161f' }}
+      {/* ---------------- which month ---------------- */}
+      <div className="month-step">
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="Month before"
+          disabled={month <= firstMonth}
+          onClick={() => setPicked(month - 1)}
         >
-          {m(app.fmtIn(spend, activeCur))}
-        </div>
-
-        <div className="bal-rows">
-          {cells.map((b) => (
-            <div className="bal-row" key={b.label}>
-              <span className="dot-7" style={{ background: b.color }} />
-              <span className="bal-label">{b.label}</span>
-              <span className="bal-value">{m(b.text)}</span>
-            </div>
-          ))}
-        </div>
-
-        {(red || violet) && (
-          <div
-            className="bal-warn"
-            style={{ background: red ? 'rgba(180,85,58,.09)' : 'rgba(123,94,199,.1)' }}
-          >
-            <span style={{ display: 'flex' }}>
-              <WarnIcon color={red ? DANGER : VIOLET} />
-            </span>
-            <span style={{ color: red ? DANGER : VIOLET }}>
-              {red
-                ? 'Under your P1 plans by ' + app.fmtIn(app.shortfall, activeCur) + '.'
-                : safetyOff > 0
-                  ? 'Eating into your safety net.'
-                  : 'Your plans leave nothing spare.'}
-            </span>
-          </div>
-        )}
-
-        {/* Two rows of doors: the money and its plans, then the phases. */}
-        <div className="card-footer card-footer-top">
-          <button type="button" className="card-footer-btn" onClick={() => app.goBalance('stats')}>
-            Update balance
-            <ChevronRight />
-          </button>
-          <span className="card-footer-divider" />
-          <button type="button" className="card-footer-btn" onClick={app.goPlans}>
-            Plans
-            <ChevronRight />
-          </button>
-        </div>
-        <div className="card-footer card-footer-2">
-          <button type="button" className="card-footer-btn" onClick={app.goPhases}>
-            Phases
-            <ChevronRight />
-          </button>
-        </div>
+          <ChevronLeft />
+        </button>
+        <span className="month-step-label">{current ? 'This month' : monthLabel(month)}</span>
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="Month after"
+          disabled={month >= thisMonth}
+          onClick={() => setPicked(month + 1)}
+        >
+          <ChevronRight />
+        </button>
       </div>
 
-      {/* ---------------- this month ---------------- */}
+      {/* ---------------- the overview ---------------- */}
       <div className="card card-month">
         <div className="label-eye">
-          <span className="label-sm">Spent this month</span>
+          <span className="label-sm">Spent in {fullMonth(month)}</span>
           <HideEye hidden={hideMonth} onToggle={() => app.setSetting('hideMonth')} />
         </div>
-        <div className="figure-42">{hideMonth ? '••••••' : app.fmt(monthTotal)}</div>
+        <div className="figure-42">{h(app.fmt(total))}</div>
+        {items.length === 0 ? (
+          <div className="ov-sub">Nothing recorded in {fullMonth(month)}.</div>
+        ) : (
+          <>
+            {compare && !hideMonth && (
+              <div
+                className="ov-compare"
+                style={{ color: diff > 0 ? DANGER : diff < 0 ? INCOME : undefined }}
+              >
+                {compare}
+              </div>
+            )}
+            <div className="ov-sub">
+              {h(app.fmt(perDay))} a day · {items.length}{' '}
+              {items.length === 1 ? 'expense' : 'expenses'}
+            </div>
+          </>
+        )}
       </div>
 
       {/* ---------------- how it was paid ---------------- */}
       <div className="section-label">How it was paid</div>
       <div className="card-list">
         {app.methods.map((mt, ix) => {
-          const v = sumFrom(rates, counted, mt, mainCur)
-          const pct = Math.round((v / total) * 100) + '%'
+          const v = sumFrom(rates, items, mt, mainCur)
+          const pct = Math.round((v / base) * 100) + '%'
           return (
             <div className="paid-row" key={mt}>
               <div className="paid-head">
@@ -170,6 +177,7 @@ export function Stats({ app }: { app: App }) {
       {/* ---------------- by category ---------------- */}
       <div className="section-label">By category</div>
       <div className="card-list">
+        {cats.length === 0 && <div className="helper" style={{ marginTop: 0 }}>Nothing yet.</div>}
         {cats.map((c, ix) => (
           <div className="paid-row" key={c.name}>
             <div className="cat-head">
@@ -195,58 +203,88 @@ export function Stats({ app }: { app: App }) {
           <button
             type="button"
             className="seg-btn"
-            style={pick(monthsView === 'bars', '#fff', '#4b4f5e')}
-            onClick={() => setMonthsView('bars')}
+            style={pick(daysView === 'bars', '#fff', '#4b4f5e')}
+            onClick={() => setDaysView('bars')}
           >
             Bars
           </button>
           <button
             type="button"
             className="seg-btn"
-            style={pick(monthsView === 'graph', '#fff', '#4b4f5e')}
-            onClick={() => setMonthsView('graph')}
+            style={pick(daysView === 'graph', '#fff', '#4b4f5e')}
+            onClick={() => setDaysView('graph')}
           >
             Graph
           </button>
         </div>
       </div>
       <div className="card-months">
-        {monthsView === 'bars' ? <DayBars app={app} /> : <DayGraph app={app} />}
+        {daysView === 'bars' ? <DayBars app={app} /> : <DayGraph app={app} />}
       </div>
 
-      {/* ---------------- check-ups ---------------- */}
-      {checkups.length > 0 && (
-        <>
-          <div className="section-label">Check-ups</div>
-          <div className="card-list">
-            {checkups.map((c) => {
-              const moved = selCurs.filter((cur) => Math.round(c.diff[cur] ?? 0) !== 0)
-              return (
-                <div className="checkup-row" key={c.id}>
-                  <span className="checkup-date">{dayStamp(c.at)}</span>
-                  <span className="checkup-diff">
-                    {moved.length === 0
-                      ? 'matched the records'
-                      : moved.map((cur) => (
-                          <span
-                            key={cur}
-                            className="checkup-amt"
-                            style={{ color: c.diff[cur] > 0 ? '#1f7a5c' : DANGER }}
-                          >
-                            {(c.diff[cur] > 0 ? '+' : MINUS) +
-                              app.fmtIn(Math.abs(c.diff[cur]), cur)}
-                          </span>
-                        ))}
-                  </span>
-                </div>
-              )
-            })}
-            <div className="helper" style={{ margin: '10px 0 4px' }}>
-              What moved without a record: minus is unrecorded spending, plus is money that came in.
-            </div>
+      {/* ---------------- month by month ---------------- */}
+      <div className="section-label">Month by month</div>
+      <div className="card-list">
+        {months.map((m) => (
+          <button
+            type="button"
+            className="mbm-row"
+            key={m.index}
+            aria-pressed={m.index === month}
+            onClick={() => setPicked(m.index)}
+          >
+            <span className="mbm-name" style={{ fontWeight: m.index === month ? 600 : 400 }}>
+              {monthName(m.index)}
+            </span>
+            <span className="mbm-track">
+              <span
+                style={{
+                  width: Math.max(2, Math.round((m.value / monthMax) * 100)) + '%',
+                  background: m.index === month ? ACCENT : 'rgba(20,22,31,.2)',
+                }}
+              />
+            </span>
+            <span className="mbm-sum">{h(app.fmt(m.value))}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* ---------------- phases, last ---------------- */}
+      <div className="section-label">Phases</div>
+      <div className="list-card">
+        {phases.length === 0 && (
+          <div className="helper" style={{ margin: 0, padding: '14px 18px' }}>
+            A trip or a semester, read on its own. Start one from History.
           </div>
-        </>
-      )}
+        )}
+        {phases.map((ph) => (
+          <div className="plan-item" key={ph.id}>
+            <button
+              type="button"
+              className="plan-row phase-mini"
+              onClick={() => app.openPhase(ph.id, 'stats')}
+            >
+              <span className="plan-main">
+                <span className="plan-name">
+                  {ph.name}
+                  {ph.offBooks && <span className="phase-tag">out of totals</span>}
+                </span>
+                <span className="plan-date">
+                  {shortDate(ph.from)} — {ph.to ? shortDate(ph.to) : 'now'}
+                </span>
+              </span>
+              <span className="plan-amt">
+                {app.fmt(sumIn(rates, phaseItems(data.items, ph), mainCur))}
+              </span>
+              <ChevronRight size={12} color="#9497a5" />
+            </button>
+          </div>
+        ))}
+        <button type="button" className="recent-more" onClick={app.goPhases}>
+          All phases
+          <ChevronRight />
+        </button>
+      </div>
     </div>
   )
 }
