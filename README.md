@@ -143,8 +143,9 @@ day-by-day strip.
 1. **Money in hand** — the big number: the money you can reach right now,
    in your everyday accounts. Not savings, not money lent, not income
    still to come. Under it:
-   - **Spendable** — money in hand, less the plans set aside, the safety
-     net and your debts, plus any income counted in early;
+   - **Spendable** — the total balance (savings included), less the plans
+     set aside, the safety net and your debts, plus any income counted in
+     early;
    - **Savings** — what your savings accounts hold;
    - **Planned spending** — every plan in full;
    - **Planned income** — expected income not yet received;
@@ -155,14 +156,13 @@ day-by-day strip.
    **Update balance** sits at the foot of this card; the accounts
    themselves are only shown there.
 2. **＋ Add** — one button for a **Plan** (asks its priority), **Expected
-   income**, **Money lent** or a **Debt**. The form follows the choice.
-3. **Plans**, **Expected income**, **Money lent**, **Debts** — each list
-   appears once it has something in it. Tap a plan or an income to change
-   or remove it; **Received** puts an income in the balance. Tap a loan or
-   a debt when money is paid back, in part or all (leave the amount empty
-   for all of it).
-4. **Safety net** — one line; tap it to set it (this is also where the full
-   Plans screen is).
+   income**, **Money lent**, a **Debt** or the **Safety net**. The form
+   follows the choice.
+3. **Plans**, **Expected income**, **Money lent**, **Debts**, **Safety
+   net** — each appears once it has something in it. Tap a plan, an income
+   or the safety net to change or remove it; **Received** puts an income in
+   the balance. Tap a loan or a debt when money is paid back, in part or
+   all (leave the amount empty for all of it).
 
 **Money lent and debts.** Lent money leaves the account it came from and
 the total at once, and is never counted as spending; it comes back as it
@@ -210,12 +210,12 @@ you like, a date:
 - **P2 — likely.** Half is set aside.
 - **P3 — loose.** A fifth is set aside.
 
-Below the plans sits the **Safety net** — the money you want to remain
+The **Safety net** (＋ Add → Safety net) is the money you want to remain
 with if every plan happened and the musts were done. **70% of it** is held
 back, because in real life a person dips into their cushion, and the app
 should not pretend otherwise.
 
-And below that, **Expected income** — money on its way to you: a salary,
+**Expected income** (＋ Add → Expected income) is money on its way to you: a salary,
 a client paying. Each row has a switch: flip it on and that money counts
 into what you can spend before it arrives; leave it off and the app waits
 until you actually have it. On the day it lands, tap **Received**: the
@@ -225,7 +225,7 @@ it back out if you tapped by mistake.
 So:
 
 ```
-Spendable = Money in hand
+Spendable = Total balance (money in hand + savings)
           − (all of P1 + half of P2 + a fifth of P3)
           − 70% of Safety net
           − What you still owe on debts

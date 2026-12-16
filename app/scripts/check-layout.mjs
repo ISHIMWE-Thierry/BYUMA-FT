@@ -232,37 +232,36 @@ for (const device of DEVICES) {
   await page.click('.btn-save')
   await page.waitForSelector('text=What you have', { timeout: 8000 })
 
-  // 3.3 Plans — a P1 plan and a safety net that trigger the violet warning
-  // The Plans screen sits behind the safety-net line now.
-  await page.click('.fp-safety button')
-  await page.waitForSelector('.sum-card')
-  await page.click('text=＋ Add a plan')
-  await page.fill('input[placeholder="What is it? Rent, school fees…"]', 'Rent')
-  await page.fill('input[aria-label="Amount"]', '460000')
+  // 3.3 A P1 plan, a safety net and counted income, all from ＋ Add
+  await page.click('.fp-add')
+  await page.click('.fp-kind >> text="Plan"')
+  await page.fill('input[aria-label="Plan name"]', 'Rent')
+  await page.fill('.fp-add-box input[aria-label="Amount"]', '460000')
   await shoot(page, device, '3.3-plan-form')
-  await page.click('text=Add plan')
-  await page.waitForSelector('.plan-row')
-  await page.fill('input[aria-label="Safety net"]', '140000')
-  await page.click('text=Set safety net')
+  await page.click('.fp-add-box >> text=Add plan')
+  await page.waitForSelector('button[aria-label="Plan Rent"]')
 
-  // expected income, counted in with the row's switch
-  await page.click('text=＋ Add income')
-  await page.fill('input[placeholder="Where from? Salary, a client…"]', 'Salary')
-  await page.fill('input[aria-label="Amount"]', '300000')
-  await page.click('text=Add income')
-  await page.waitForSelector('.toggle-sm')
-  await page.click('.toggle-sm')
-  await page.waitForTimeout(200)
-  await shoot(page, device, '3.3-plans')
+  await page.click('.fp-add')
+  await page.click('.fp-kind >> text="Safety net"')
+  await page.fill('input[aria-label="Safety net amount"]', '140000')
+  await shoot(page, device, '3.3-safety-form')
+  await page.click('.fp-add-box >> text=Set safety net')
+  await page.waitForSelector('button[aria-label="Safety net"]')
+
+  await page.click('.fp-add')
+  await page.click('.fp-kind >> text="Expected income"')
+  await page.fill('input[aria-label="Income from"]', 'Salary')
+  await page.fill('.fp-add-box input[aria-label="Amount"]', '300000')
+  await page.click('.fp-add-box button[aria-label="Count it in already"]')
+  await page.click('.fp-add-box >> text=Add income')
+  await page.waitForSelector('button[aria-label="Received Salary"]')
 
   // editing drops the form in right under the row
-  await page.click('.plan-row >> text=Rent')
-  await page.waitForSelector('.mini-form-card')
+  await page.click('button[aria-label="Plan Rent"]')
+  await page.waitForSelector('.plan-item .mini-form')
   await shoot(page, device, '3.3-plan-edit')
-  await page.click('.plan-row >> text=Rent')  // tapping the row again folds it
-
-  await page.click('button[aria-label="Back"]')
-  await page.waitForSelector('text=What you have', { timeout: 8000 })
+  await page.click('button[aria-label="Plan Rent"]')  // tapping the row again folds it
+  await page.evaluate(() => document.querySelector('.scroll').scrollTo(0, 0))
   await page.waitForTimeout(300)
   await shoot(page, device, '3.5-finances-with-plans')
   // The one Add button: the choice, then a form per kind.
