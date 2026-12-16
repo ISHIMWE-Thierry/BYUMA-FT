@@ -10,6 +10,7 @@ import {
   EyeOffIcon,
   OkIcon,
   PersonIcon,
+  WalletIcon,
   WarnIcon,
 } from './icons'
 
@@ -220,12 +221,13 @@ export function HideEye({ hidden, onToggle }: { hidden: boolean; onToggle: () =>
  * instead, so it is always obvious whether you are switching place or
  * stepping into something.
  */
-export type Tab = 'home' | 'history' | 'stats' | 'profile'
+export type Tab = 'home' | 'history' | 'stats' | 'position' | 'profile'
 
 const TABS: { id: Tab; label: string; Icon: (p: { on?: boolean }) => ReactNode }[] = [
   { id: 'home', label: 'Home', Icon: AddIcon },
   { id: 'history', label: 'History', Icon: HistoryIcon },
   { id: 'stats', label: 'Analytics', Icon: ChartIcon },
+  { id: 'position', label: 'Finances', Icon: WalletIcon },
 ]
 
 export function TabBar({

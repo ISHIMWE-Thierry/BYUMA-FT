@@ -218,8 +218,10 @@ for (const device of DEVICES) {
   // the phone's back key walks back to home instead of leaving the app
   await page.evaluate(() => history.back())
   await page.waitForTimeout(300)
-  await page.click('.tab >> text="Analytics"')
-  await page.waitForSelector('text=Where the money went')
+  // 3.5 Finances, before any balance
+  await page.click('.tab >> text="Finances"')
+  await page.waitForSelector('text=What you have')
+  await shoot(page, device, '3.5-finances')
 
   // 3.2 Update balance
   await page.click('text=Update balance')
@@ -229,7 +231,7 @@ for (const device of DEVICES) {
   await page.fill('input[aria-label="Bank balance"]', '500000')
   await shoot(page, device, '3.2-balance')
   await page.click('.btn-save')
-  await page.waitForSelector('text=Where the money went', { timeout: 8000 })
+  await page.waitForSelector('text=What you have', { timeout: 8000 })
 
   // 3.3 Plans — a P1 plan and a safety net that trigger the violet warning
   await page.click('.card-footer-btn >> text=Plans')
@@ -260,9 +262,19 @@ for (const device of DEVICES) {
   await page.click('.mini-form-card >> text=Cancel')
 
   await page.click('button[aria-label="Back"]')
-  await page.waitForSelector('text=Where the money went', { timeout: 8000 })
+  await page.waitForSelector('text=What you have', { timeout: 8000 })
   await page.waitForTimeout(300)
-  await shoot(page, device, '3.1-stats-with-balance')
+  await shoot(page, device, '3.5-finances-with-plans')
+
+  // Analytics with some history: overview, breakdowns, months, phases
+  await page.click('.tab >> text="Analytics"')
+  await page.waitForSelector('text=Where the money went')
+  await page.waitForTimeout(300)
+  await shoot(page, device, '3.1-stats-with-data')
+  await page.evaluate(() => document.querySelector('.scroll').scrollTo(0, 99999))
+  await page.waitForTimeout(250)
+  await shoot(page, device, '3.1-stats-bottom')
+  await page.evaluate(() => document.querySelector('.scroll').scrollTo(0, 0))
 
   // the day-by-day graph behind the Graph toggle
   await page.click('.seg-btn >> text=Graph')
@@ -298,8 +310,8 @@ for (const device of DEVICES) {
   await page.click('button[aria-label="Back"]')
 
   // 6.1 Accounts, on the Balance screen: one line each — Albaraka, TL, 700
-  await page.click('.tab >> text="Analytics"')
-  await page.waitForSelector('text=Where the money went')
+  await page.click('.tab >> text="Finances"')
+  await page.waitForSelector('text=What you have')
   await page.click('text=Update balance')
   await page.waitForSelector('text=What do you have now?')
   await page.click('text=＋ Add an account')
@@ -315,15 +327,10 @@ for (const device of DEVICES) {
   await page.waitForSelector('.mini-form-card', { timeout: 8000 })
   await shoot(page, device, '6.2-account-change')
   await page.click('.mini-form-card >> text=Cancel')
-  // A second check-up, lower than the records expect: the gap is kept.
+  // A new balance simply replaces the old one.
   await page.fill('input[aria-label="Cash balance"]', '800000')
   await page.click('.btn-save')
-  await page.waitForSelector('text=Check-ups', { timeout: 8000 })
-  // The check-ups sit at the foot of Analytics, under Day by day.
-  await page.evaluate(() => document.querySelector('.scroll').scrollTo(0, 99999))
-  await page.waitForTimeout(250)
-  await shoot(page, device, '6.3-stats-checkups')
-  await page.evaluate(() => document.querySelector('.scroll').scrollTo(0, 0))
+  await page.waitForSelector('text=What you have', { timeout: 8000 })
 
   // 6.4 A phase started from History, an expense added into it, and read on its own
   await page.click('.tab >> text="History"')

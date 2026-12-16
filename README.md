@@ -4,8 +4,7 @@ A simple personal expense tracker. You type an amount, tap how you paid
 (Cash, Bank or MoMo), tap what it was for, and it is recorded. It keeps a
 balance in up to three currencies, across the accounts you actually keep
 money in, takes off the money you must keep, and shows you what you can
-actually spend. Every check-up of the real balance tells you what moved
-without a record.
+actually spend. Analytics shows where it went, month by month.
 
 The app is built exactly from the designs in the `Byuma FT Lite V2` folder.
 Those files stay in this repository as the reference.
@@ -79,7 +78,7 @@ Open the app from your home screen and tap through **Create account**.
 Your name, your email, and a password of at least 8 characters.
 
 You will land on the home screen with **no expenses**, exactly as in the
-design. Go to **Analytics → Update balance** whenever you want to tell the
+design. Go to **Finances → Update balance** whenever you want to tell the
 app how much money you actually have.
 
 ### When the app is improved
@@ -127,27 +126,38 @@ start.
 
 **Profile** opens from your initial at the top right of Home.
 
-**Your balance is a check-up, not a running sum.** Every so often — every
-week, say — go to **Analytics → Update balance** and type what each place
-actually holds. That is a check-up. The app compares it with what the
-records expected: the previous check-up, less everything recorded since,
-plus any income you marked received. The difference is what moved without
-a record, and Analytics keeps it under **Check-ups**, at the foot of the
-screen below Day by day: minus is spending you never typed in, plus is
-money that came in unrecorded, and "matched the records" is the goal. Between check-ups the balance still comes down
-by itself as you record, so it is always the app's best estimate.
+**Analytics is about spending.** One month at a time — this one unless
+you step back with ‹ — with what went, what that is a day, and how it
+compares with the month before (to the same day while the month is still
+running: less in green, more in red). Under it, how it was paid and by
+category for that month, every day as bars or a line, the last six months
+side by side (tap one to read it above), and, last, your phases. A phase
+kept out of the totals is left out of every figure but still drawn in the
+day-by-day strip.
+
+**Finances** is the fourth tab: Spendable and how it is made, with the
+doors to Update balance and Plans. It will grow its own sections —
+accounts, money lent, plans, safety net — in the next step of the
+redesign.
+
+**Your balance.** On **Finances → Update balance**, type what each
+account actually holds. From then on every expense you record comes off
+it, and every income you record or mark received goes on, so the balance
+is always up to date without retyping it. Whenever the real figure has
+drifted — cash spent and never recorded — enter it again and it simply
+replaces the old one.
 
 **Accounts** are the places the money sits — Ziraat, Albaraka, Vakıf, the
-cash in your pocket. Each one holds **one currency**, so a check-up is one
+cash in your pocket. Each one holds **one currency**, so Update balance is one
 line per account: *Albaraka, TL, 700*. Everyone starts with **Cash** and
 **Bank** in their main currency; **＋ Add an account** names another and
 picks its currency, and tapping a name changes or removes it. Money in
 two currencies is two accounts — "Cash" and "Cash TL" — which is also how
-an older save is read. Accounts are for the check-up only, not for
+an older save is read. Accounts are for the balance only, not for
 recording an expense. The one balance is every account added together at
 today's rates, in whichever currency you are looking at.
 
-**Plans** (Analytics → Plans) is where you protect money before it is
+**Plans** (Finances → Plans) is where you protect money before it is
 spent. A plan is anything you know is coming: rent, school fees, a loan
 payment. Each one has a name, an amount, a currency, a priority and, if
 you like, a date:
@@ -165,7 +175,7 @@ And below that, **Expected income** — money on its way to you: a salary,
 a client paying. Each row has a switch: flip it on and that money counts
 into what you can spend before it arrives; leave it off and the app waits
 until you actually have it. On the day it lands, tap **Received**: the
-money joins the balance, and the next check-up expects it. **Undo** takes
+money joins the balance. **Undo** takes
 it back out if you tapped by mistake.
 
 So:
@@ -639,7 +649,7 @@ written in real viewport pixels.
 app/src/
   lib/money.ts      formatting, numpad rules
   lib/rates.ts      the rate table, live FX fetch, conversion
-  lib/calc.ts       spendable, the warnings, check-ups, phases and months, what is due
+  lib/calc.ts       spendable, the warnings, the balance, month comparisons, phases, streaks, what is due
   lib/firebase.ts   the one place Firebase is configured, and live() that loads it
   lib/firebase-live.ts  Firebase itself: sign-in and the saved data, loaded after the first screen
   lib/cloud.ts      reading and writing the one document per person

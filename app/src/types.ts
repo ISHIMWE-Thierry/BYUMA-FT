@@ -158,6 +158,7 @@ export type Screen =
   | 'home'
   | 'history'
   | 'stats'
+  | 'position'
   | 'balance'
   | 'plans'
   | 'curs'
