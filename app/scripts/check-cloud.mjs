@@ -422,8 +422,8 @@ const layout = await bob.page.evaluate(() => {
   }
 })
 check(
-  'the big number is Money in hand, with spendable, planned spending, planned income and total balance under it',
-  layout.top === 'Money in hand | Spendable | Planned spending | Planned income | Total balance',
+  'the big number is Money in hand; savings, planned spending and planned income are left out while zero',
+  layout.top === 'Money in hand | Spendable | Total balance',
   layout.top,
 )
 check('and there is no breakdown card', !layout.sum && layout.add)
@@ -540,7 +540,7 @@ await bob.page.waitForSelector('text=What you have', { timeout: 10000 })
 const after = await totalOf()
 check('an account switched out of the total leaves money in hand', before - after === 100000, `${before} → ${after}`)
 const allAfter = await allOf()
-check('but stays in the total balance', allAfter === allBefore && allAfter - after === 100000, `${allBefore} → ${allAfter}`)
+check('and the total balance too', allBefore - allAfter === 100000, `${allBefore} → ${allAfter}`)
 
 // A savings account, in its own group on Update balance.
 await bob.page.click('.card-footer-btn >> text=Update balance')
@@ -558,7 +558,17 @@ check('savings sit in their own group', inSavings)
 await bob.page.fill('input[aria-label="Equity Saving balance"]', '100000')
 await bob.page.click('.btn-save')
 await bob.page.waitForSelector('text=What you have', { timeout: 10000 })
-const withSaving = await totalOf()
+const withSaving = await allOf()
+// Savings are not money in hand: they have their own line, and the total
+// balance is the two together.
+const savingsOf = async () => {
+  const t = await card()
+  return Number((t.match(/Savings\s*RWF ([\d,]+)/) || [])[1]?.replace(/,/g, '') ?? NaN)
+}
+const inHandNow = await totalOf()
+check('savings stay out of money in hand', inHandNow === after, `${after} → ${inHandNow}`)
+check('and show on their own line', (await savingsOf()) === 100000, String(await savingsOf()))
+check('the total balance is money in hand plus savings', withSaving === inHandNow + 100000, `${withSaving} = ${inHandNow} + 100000`)
 
 // An account holding money can still change its currency: RWF swapped for
 // USD carries the amount across, and the field follows.
@@ -582,7 +592,7 @@ await bob.page.click('.sheet-go')
 await bob.page.waitForSelector('input[aria-label="Equity Saving balance"]', { state: 'detached', timeout: 5000 })
 await bob.page.click('button[aria-label="Back"]')
 await bob.page.waitForSelector('text=What you have', { timeout: 10000 })
-const afterRemove = await totalOf()
+const afterRemove = await allOf()
 check('and its money leaves the total with it', withSaving - afterRemove === 100000, `${withSaving} → ${afterRemove}`)
 
 // Lending in another currency: Cash holds RWF and TL; lent in USD, it

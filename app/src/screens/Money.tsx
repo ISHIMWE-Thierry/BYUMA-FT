@@ -224,10 +224,10 @@ export function Balance({ app }: { app: App }) {
   const everyday = accounts.filter((a) => !a.savings)
   const savings = accounts.filter((a) => a.savings)
 
-  // What is typed and counted, added up in the main currency, so it
-  // answers before Save.
+  // What is typed in the everyday accounts, added up in the main currency,
+  // so money in hand answers before Save.
   const together = accounts
-    .filter((a) => !a.excluded)
+    .filter((a) => !a.excluded && !a.savings)
     .reduce(
       (s, a) =>
         s +
@@ -282,7 +282,7 @@ export function Balance({ app }: { app: App }) {
       <FormError message={app.errField.startsWith('bal') ? app.formError : ''} />
 
       <div className="bal-together">
-        <span>Counted in total</span>
+        <span>Money in hand</span>
         <span>{app.fmtIn(together, mainCur)}</span>
       </div>
 
@@ -803,7 +803,7 @@ export function PlansScreen({ app }: { app: App }) {
       {/* ---------------- how spendable is born ---------------- */}
       <div className="sum-card">
         <div className="sum-row">
-          <span>Balance</span>
+          <span>Money in hand</span>
           <span>{app.fmtIn(app.balance, activeCur)}</span>
         </div>
         <div className="sum-row">
@@ -814,6 +814,12 @@ export function PlansScreen({ app }: { app: App }) {
           <span>Safety net · 70%</span>
           <span>{MINUS + ' ' + app.fmtIn(app.safetyOff, activeCur)}</span>
         </div>
+        {app.debtsOff > 0 && (
+          <div className="sum-row">
+            <span>Debts</span>
+            <span>{MINUS + ' ' + app.fmtIn(app.debtsOff, activeCur)}</span>
+          </div>
+        )}
         {app.incomeIn > 0 && (
           <div className="sum-row">
             <span>Income counted</span>

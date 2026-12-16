@@ -140,14 +140,17 @@ day-by-day strip.
 
 **Finances** is the fourth tab, kept short:
 
-1. **Money in hand** — the big number: what your counted accounts hold
-   now. Under it:
+1. **Money in hand** — the big number: the money you can reach right now,
+   in your everyday accounts. Not savings, not money lent, not income
+   still to come. Under it:
    - **Spendable** — money in hand, less the plans set aside, the safety
      net and your debts, plus any income counted in early;
+   - **Savings** — what your savings accounts hold;
    - **Planned spending** — every plan in full;
    - **Planned income** — expected income not yet received;
-   - **Total balance** — every account, including ones switched out of the
-     total, such as a savings account.
+   - **Total balance** — money in hand and savings together.
+
+   A line that would read zero is left out.
 
    **Update balance** sits at the foot of this card; the accounts
    themselves are only shown there.
@@ -192,7 +195,7 @@ the first at today's rates. It can be removed too — the confirm says what
 it holds, and that leaves the total with it — unless a loan or debt still
 runs through it. Switch off **Count in total balance** for
 an account you want to see but not spend from; it is left out of Money in
-hand and Spendable (Total balance still includes it). An older save with "Cash" and "Cash TL" is read as
+hand, Savings, Total balance and Spendable. An older save with "Cash" and "Cash TL" is read as
 one Cash account, and an unused, empty "Bank" is dropped. Accounts are for
 the balance only, not for recording an expense. The balance is every
 counted account added together at today's rates, in whichever currency
@@ -222,7 +225,7 @@ it back out if you tapped by mistake.
 So:
 
 ```
-Spendable = Balance
+Spendable = Money in hand
           − (all of P1 + half of P2 + a fifth of P3)
           − 70% of Safety net
           − What you still owe on debts
