@@ -3880,7 +3880,7 @@
 }
 
 /* ==================================================================
-   Financial position: accounts, money lent, plans, safety net, spendable
+   Financial position: spendable, plans, income, money lent, debts
 ================================================================== */
 
 .fp-row {
@@ -3903,34 +3903,12 @@
   text-align: right;
 }
 
-/* "Spent since 12 Dec": the arithmetic between the accounts and the total. */
-.fp-since .fp-since-label {
-  flex: 1;
-  font: 400 13px/1.2 var(--font-text);
-  color: var(--muted);
-}
-
-.fp-total {
-  display: flex;
-  justify-content: space-between;
-  padding: 14px 16px;
-  border-top: 1px solid var(--hairline);
-  font: 600 14.5px/1 var(--font-text);
-  color: var(--ink);
-}
-
 /* The door at the foot of each section. */
 .fp-door {
   width: 100%;
   height: 46px;
   border-top: 1px solid var(--divider);
   border-radius: 0;
-}
-
-.fp-empty {
-  padding: 14px 16px 4px;
-  font: 400 13px/1.45 var(--font-text);
-  color: var(--muted);
 }
 
 .fp-loan {
@@ -4002,30 +3980,70 @@
   width: 100%;
 }
 
-/* Finances: the same, one line per currency. */
-.fp-acc + .fp-acc,
-.fp-group + .fp-acc {
-  border-top: 1px solid var(--divider);
-}
-
-.fp-cur {
-  display: flex;
-  justify-content: space-between;
-  padding: 0 16px 10px 56px;
-  font: 400 13px/1 var(--font-text);
-  color: var(--ink-2);
-}
-
-.fp-group {
-  padding: 14px 16px 6px;
-  border-top: 1px solid var(--divider);
-  font: 400 11.5px/1 var(--font-text);
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
 /* Spendable leads the screen now. */
 .fp-spendable {
   margin-top: 14px;
+}
+
+/* ==================================================================
+   Finances, kept short: one Add button, lists only for what exists
+================================================================== */
+
+.fp-add {
+  width: 100%;
+  height: 52px;
+  margin-top: 14px;
+  border: 1.5px dashed rgba(59, 69, 201, 0.35);
+  border-radius: 16px;
+  background: rgba(59, 69, 201, 0.05);
+  color: var(--accent, #3b45c9);
+  font: 600 15px/1 var(--font-text);
+  cursor: pointer;
+}
+
+.fp-add-box {
+  margin-top: 14px;
+}
+
+/* Plan · Expected income · Money lent · Debt — two by two. */
+.fp-kinds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 14px 16px 2px;
+}
+
+.fp-kind {
+  width: 100%;
+  height: 42px;
+  padding: 0 8px;
+}
+
+/* Every form inside the Add box sits inset, the same as the lend form. */
+.fp-add-box .mini-form {
+  margin: 0;
+  padding: 12px 16px 16px;
+}
+
+/* A row holding its own button beside the tappable part. */
+.fp-grow {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+}
+
+.fp-wrap {
+  flex-wrap: wrap;
+}
+
+.fp-safety {
+  margin-top: 22px;
+}
+
+.fp-safety .fp-row svg {
+  flex: none;
+  color: var(--muted);
 }

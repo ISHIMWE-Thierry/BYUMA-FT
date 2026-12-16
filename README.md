@@ -138,23 +138,31 @@ side by side (tap one to read it above), and, last, your phases. A phase
 kept out of the totals is left out of every figure but still drawn in the
 day-by-day strip.
 
-**Finances** is the fourth tab, read top to bottom as a sum:
+**Finances** is the fourth tab, kept short:
 
-1. **Spendable** — Total balances, less the plans and the safety net.
-   It comes first because it is the figure you check.
-2. **Accounts & savings** — what each account holds; an account with
-   several currencies shows a line for each. Savings accounts sit in their
-   own group. An account switched out of the total is still listed, marked
-   "not in the total". Under them, what was spent and what came in since
-   you last entered the balances, and the **Total balances**.
-3. **Money lent** — **＋ Lend money**: to whom, how much, in which
-   currency, from which account. It leaves that account and the total at
-   once, and is never counted as spending. Lending in a currency the
-   account did not hold adds that currency to it. Tap a loan when it is
-   paid back, in part or all (leave the amount empty for all of it); it
-   returns to the same account.
-4. **Plans** — what is set aside for each, P1 to P3.
-5. **Safety net** — what you keep back, and the 70% held of it.
+1. **Spendable** — Total balances, less the plans, the safety net and
+   your debts, plus any income counted in early. **Update balance** sits at
+   the foot of this card; the accounts themselves are only shown there.
+2. **＋ Add** — one button for a **Plan** (asks its priority), **Expected
+   income**, **Money lent** or a **Debt**. The form follows the choice.
+3. **Plans**, **Expected income**, **Money lent**, **Debts** — each list
+   appears once it has something in it. Tap a plan or an income to change
+   or remove it; **Received** puts an income in the balance. Tap a loan or
+   a debt when money is paid back, in part or all (leave the amount empty
+   for all of it).
+4. **Safety net** — one line; tap it to set it (this is also where the full
+   Plans screen is).
+
+**Money lent and debts.** Lent money leaves the account it came from and
+the total at once, and is never counted as spending; it comes back as it
+is repaid. A **debt** is the mirror: borrowed money comes into the account,
+and what you still owe is kept off Spendable, so borrowing never makes
+Spendable look bigger. Paying it back takes it out of the account and off
+what you owe. Both can be in any currency; the account takes that currency
+on if it did not hold it. If the money moved **before** your last balance
+update, switch off **Take it out of the balance** (or **Add it to the
+balance** for a debt): it is then only tracked, so the balance is not cut
+or raised twice. Repayments still move money either way.
 
 **Your balance.** On **Finances → Update balance**, type what each
 account actually holds. From then on every expense you record comes off
@@ -177,7 +185,7 @@ the balance only, not for recording an expense. The balance is every
 counted account added together at today's rates, in whichever currency
 you are looking at.
 
-**Plans** (Finances → Plans) is where you protect money before it is
+**Plans** (Finances → ＋ Add → Plan) is where you protect money before it is
 spent. A plan is anything you know is coming: rent, school fees, a loan
 payment. Each one has a name, an amount, a currency, a priority and, if
 you like, a date:
@@ -204,6 +212,7 @@ So:
 Spendable = Balance
           − (all of P1 + half of P2 + a fifth of P3)
           − 70% of Safety net
+          − What you still owe on debts
           + Expected income you count in
 ```
 

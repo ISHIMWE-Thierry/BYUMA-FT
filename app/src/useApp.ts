@@ -6,6 +6,7 @@ import type {
   ConfirmState,
   Expense,
   Income,
+  Loan,
   Method,
   Plan,
   Prio,
@@ -19,6 +20,7 @@ import { BASE_CURS, estRate, fetchRates, withRate } from './lib/rates'
 import {
   countedIncome,
   countedItems,
+  debtsTake,
   dueSoon,
   p1Shortfall,
   plansTake,
@@ -194,14 +196,21 @@ export interface AccForm {
   counted: boolean
 }
 
-/** Money being lent: to whom, how much, from which account. */
+/** Money lent or borrowed: who, how much, through which account. */
 export interface LoanForm {
   person: string
   amt: string
   accountId: string
-  /** Which of the account's currencies it was lent in. */
+  /** Which currency it is in; the account takes it on if new to it. */
   cur: string
+  /** Borrowed by you: a debt. */
+  owe: boolean
+  /** It moves through the account now, rather than already being in the balance. */
+  moves: boolean
 }
+
+/** What the one Add button on Finances can add. */
+export type AddKind = 'plan' | 'income' | 'lent' | 'debt'
 
 export interface PhaseForm {
   id: string | null
@@ -1807,34 +1816,51 @@ export function useApp() {
 
   /* ---------------- money lent ---------------- */
 
-  const openLoanForm = useCallback(() => {
-    setLoanForm((cur) =>
-      cur
-        ? null
-        : {
-            person: '',
-            amt: '',
-            accountId: accounts[0]?.id ?? '',
-            cur: accounts[0]?.curs[0] ?? mainCur,
-          },
-    )
-    setRepay(null)
-    clearErr()
-  }, [accounts, mainCur, clearErr])
+  const openLoanForm = useCallback(
+    (owe = false) => {
+      setLoanForm({
+        person: '',
+        amt: '',
+        accountId: accounts[0]?.id ?? '',
+        cur: accounts[0]?.curs[0] ?? mainCur,
+        owe,
+        moves: true,
+      })
+      setRepay(null)
+      clearErr()
+    },
+    [accounts, mainCur, clearErr],
+  )
 
-  /** Lend: it leaves the account now, and is not an expense. */
+  /**
+   * Lend or borrow. Moving now, lent money leaves the account and borrowed
+   * money comes into it; otherwise the balance already has it and it is
+   * only tracked. Neither is spending or income.
+   */
   const saveLoan = useCallback(() => {
     if (!loanForm) return
+    const { owe, moves } = loanForm
     const person = loanForm.person.trim()
-    if (!person) return fail('lperson', 'Who did you lend it to?')
+    if (!person) return fail('lperson', owe ? 'Who do you owe?' : 'Who did you lend it to?')
     const v = toNumber(loanForm.amt)
     if (v <= 0) return fail('lamt', 'Give it an amount.')
     const acc = accounts.find((a) => a.id === loanForm.accountId)
-    if (!acc) return fail('lacc', 'Pick the account it came from.')
+    if (!acc) return fail('lacc', 'Pick an account.')
     const cur = selCurs.includes(loanForm.cur) ? loanForm.cur : acc.curs[0]
     setData((d) => {
-      // Lent in a currency the account did not hold yet: it holds it now.
+      // In a currency the account did not hold yet: it holds it now.
       const adds = !acc.curs.includes(cur)
+      const loan: Loan = {
+        id: newId(),
+        person,
+        amt: v,
+        accountId: acc.id,
+        cur,
+        at: Date.now(),
+        repayments: [],
+        ...(owe ? { owe: true } : {}),
+        ...(moves ? {} : { before: true }),
+      }
       return {
         ...d,
         accounts: adds
@@ -1843,16 +1869,39 @@ export function useApp() {
         balances: adds
           ? { ...d.balances, [acc.id]: { ...(d.balances[acc.id] ?? {}), [cur]: 0 } }
           : d.balances,
-        loans: [
-          { id: newId(), person, amt: v, accountId: acc.id, cur, at: Date.now(), repayments: [] },
-          ...d.loans,
-        ],
+        loans: [loan, ...d.loans],
       }
     })
     setLoanForm(null)
     clearErr()
-    showToast('Lent ' + fmtIn(v, cur) + ' to ' + person + ', from ' + acc.name + '.', 'ok')
+    const amt = fmtIn(v, cur)
+    showToast(
+      owe
+        ? moves
+          ? 'Borrowed ' + amt + ' from ' + person + ', into ' + acc.name + '.'
+          : 'You owe ' + person + ' ' + amt + '.'
+        : moves
+          ? 'Lent ' + amt + ' to ' + person + ', from ' + acc.name + '.'
+          : person + ' owes you ' + amt + '.',
+      'ok',
+    )
   }, [loanForm, accounts, selCurs, fail, clearErr, showToast, fmtIn])
+
+  /** The one Add button: every form closes, then the chosen one opens. */
+  const openAdd = useCallback(
+    (kind: AddKind | null) => {
+      setPlanForm(null)
+      setIncomeForm(null)
+      setLoanForm(null)
+      setRepay(null)
+      clearErr()
+      if (kind === 'plan') setPlanForm({ id: null, name: '', amt: '', cur: mainCur, prio: 1, date: '' })
+      if (kind === 'income')
+        setIncomeForm({ id: null, name: '', amt: '', cur: mainCur, date: '', counted: false })
+      if (kind === 'lent' || kind === 'debt') openLoanForm(kind === 'debt')
+    },
+    [mainCur, clearErr, openLoanForm],
+  )
 
   const openRepay = useCallback(
     (loanId: string) => {
@@ -1871,7 +1920,7 @@ export function useApp() {
     const left = owed(loan)
     const v = repay.amt === '' ? left : toNumber(repay.amt)
     if (v <= 0) return fail('rpamt', 'Give it an amount.')
-    if (v > left + 0.005) return fail('rpamt', 'Only ' + fmtIn(left, loan.cur) + ' is still owed.')
+    if (v > left + 0.005) return fail('rpamt', 'Only ' + fmtIn(left, loan.cur) + ' is left.')
     setData((d) => ({
       ...d,
       loans: d.loans.map((l) =>
@@ -1882,29 +1931,34 @@ export function useApp() {
     }))
     setRepay(null)
     clearErr()
+    const all = v >= left - 0.005
     showToast(
-      v >= left - 0.005
-        ? loan.person + ' has paid it all back.'
-        : fmtIn(v, loan.cur) + ' back from ' + loan.person + '.',
+      loan.owe
+        ? all
+          ? 'Debt to ' + loan.person + ' paid off.'
+          : 'Paid ' + fmtIn(v, loan.cur) + ' to ' + loan.person + '.'
+        : all
+          ? loan.person + ' has paid it all back.'
+          : fmtIn(v, loan.cur) + ' back from ' + loan.person + '.',
       'ok',
     )
   }, [repay, data.loans, fail, clearErr, showToast, fmtIn])
 
-  /** A loan entered by mistake: gone, as if never lent. */
+  /** A loan or debt entered by mistake: gone, as if it never happened. */
   const askDeleteLoan = useCallback(
     (loanId: string) => {
       const loan = data.loans.find((l) => l.id === loanId)
       if (!loan) return
       setConfirm({
-        title: 'Remove the loan to ' + loan.person + '?',
-        body: 'For a loan entered by mistake: it is as if it had never been lent.',
+        title: loan.owe ? 'Remove the debt to ' + loan.person + '?' : 'Remove the loan to ' + loan.person + '?',
+        body: 'For one entered by mistake: it is as if it never happened.',
         cta: 'Remove',
         danger: true,
         yes: () => {
           tomb.current.add(loan.id)
           setData((d) => ({ ...d, loans: d.loans.filter((l) => l.id !== loan.id) }))
           setRepay(null)
-          showToast('Loan removed.', 'ok')
+          showToast(loan.owe ? 'Debt removed.' : 'Loan removed.', 'ok')
         },
       })
     },
@@ -2215,8 +2269,10 @@ export function useApp() {
   const plansOff = plansTake(data.rates, data.plans, activeCur)
   const safetyOff = safetyTake(data.rates, data.safety, activeCur)
   const incomeIn = countedIncome(data.rates, data.incomes, activeCur)
-  const spend = balance - plansOff - safetyOff + incomeIn
-  const shortfall = p1Shortfall(data.rates, balance, data.plans, activeCur)
+  // What you owe is as certain as a P1: it comes off spendable in full.
+  const debtsOff = debtsTake(data.rates, data.loans, activeCur)
+  const spend = balance - plansOff - safetyOff - debtsOff + incomeIn
+  const shortfall = p1Shortfall(data.rates, balance - debtsOff, data.plans, activeCur)
 
   return {
     // state
@@ -2232,6 +2288,7 @@ export function useApp() {
     plansOff,
     safetyOff,
     incomeIn,
+    debtsOff,
     spend,
     shortfall,
     amt,
@@ -2332,6 +2389,7 @@ export function useApp() {
     openAccForm,
     saveAcc,
     openLoanForm,
+    openAdd,
     saveLoan,
     openRepay,
     saveRepay,

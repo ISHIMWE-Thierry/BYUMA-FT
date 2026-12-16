@@ -196,6 +196,21 @@ describe('accounts are where the balance is', () => {
     expect(d.loans[0].accountId).toBe('cash')
   })
 
+  it('keeps a debt as a debt, and a loan from before as only tracked', () => {
+    const d = normalise({
+      loans: [
+        { id: 'd', person: 'Aline', amt: 50, accountId: 'cash', cur: 'RWF', at: 1, repayments: [], owe: true },
+        { id: 'l', person: 'Eric', amt: 20, accountId: 'cash', cur: 'RWF', at: 1, repayments: [], before: true },
+        { id: 'n', person: 'Jo', amt: 5, accountId: 'cash', cur: 'RWF', at: 1, repayments: [], owe: 'yes' },
+      ],
+    } as never)
+    expect(d.loans.map((l) => [l.id, !!l.owe, !!l.before])).toEqual([
+      ['d', true, false],
+      ['l', false, true],
+      ['n', false, false],
+    ])
+  })
+
   it('drops the Bank everyone started with while it is unused, and only then', () => {
     const unused = normalise({
       accounts: [

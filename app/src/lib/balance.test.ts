@@ -5,6 +5,7 @@ import {
   p1Shortfall,
   runningBalance,
   accountNow,
+  debtsTake,
   owed,
   spentSince,
   spendableNow,
@@ -209,6 +210,62 @@ describe('money lent', () => {
     }
     expect(runningBalance(s, 'RWF')).toBe(860_000)
     expect(owed(s.loans[0])).toBe(0)
+  })
+
+  it('one lent before, recorded now, is only tracked: the balance is not cut twice', () => {
+    const s = { ...src(840_000), loans: [lend({ before: true })] }
+    expect(runningBalance(s, 'RWF')).toBe(840_000)
+    expect(owed(s.loans[0])).toBe(20_000)
+  })
+
+  it('…but its repayment still comes back', () => {
+    const s = {
+      ...src(840_000),
+      loans: [lend({ before: true, repayments: [{ id: 'r', amt: 5_000, at: later(2) }] })],
+    }
+    expect(runningBalance(s, 'RWF')).toBe(845_000)
+  })
+})
+
+describe('debts', () => {
+  const debt = (over: Partial<import('../types').Loan> = {}) => ({
+    id: 'd1',
+    person: 'Aline',
+    amt: 50_000,
+    accountId: 'cash',
+    cur: 'RWF',
+    at: later(1),
+    repayments: [],
+    owe: true,
+    ...over,
+  })
+
+  it('borrowed now comes into the account, and all of it is owed', () => {
+    const s = { ...src(100_000), loans: [debt()] }
+    expect(runningBalance(s, 'RWF')).toBe(150_000)
+    expect(debtsTake(BASE_RATES, s.loans, 'RWF')).toBe(50_000)
+  })
+
+  it('so spendable does not change when you borrow', () => {
+    const s = { ...src(100_000), loans: [debt()] }
+    const bal = runningBalance(s, 'RWF')
+    expect(bal - debtsTake(BASE_RATES, s.loans, 'RWF')).toBe(100_000)
+  })
+
+  it('paying back takes it out of the account and off what is owed', () => {
+    const s = { ...src(100_000), loans: [debt({ repayments: [{ id: 'p', amt: 20_000, at: later(2) }] })] }
+    expect(runningBalance(s, 'RWF')).toBe(130_000)
+    expect(debtsTake(BASE_RATES, s.loans, 'RWF')).toBe(30_000)
+  })
+
+  it('an older debt is owed without adding to the balance', () => {
+    const s = { ...src(100_000), loans: [debt({ before: true })] }
+    expect(runningBalance(s, 'RWF')).toBe(100_000)
+    expect(debtsTake(BASE_RATES, s.loans, 'RWF')).toBe(50_000)
+  })
+
+  it('money lent is not a debt', () => {
+    expect(debtsTake(BASE_RATES, [debt({ owe: undefined })], 'RWF')).toBe(0)
   })
 })
 
