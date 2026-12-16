@@ -69,6 +69,7 @@ export function merge(
     plans: union(local.plans, cloud.plans, deleted),
     incomes: union(local.incomes, cloud.incomes, deleted),
     phases: union(local.phases, cloud.phases, deleted),
+    loans: union(local.loans, cloud.loans, deleted),
     checkups: union(local.checkups, cloud.checkups, deleted).sort((a, b) => b.at - a.at),
     cats: [...local.cats, ...cloud.cats.filter((c) => !lower.has(c.toLowerCase()))],
     cleared: local.cleared && items.length === 0,

@@ -1,4 +1,4 @@
-import type { Expense, Income, Method, Phase, Plan, Prio, Safety, UserData } from '../types'
+import type { Account, Expense, Income, Loan, Method, Phase, Plan, Prio, Safety, UserData } from '../types'
 import { convert } from './rates'
 
 export const DAY = 864e5
@@ -151,7 +151,47 @@ export function snapshotTotal(balances: Balances, code: string): number {
 export type BalanceSource = Pick<
   UserData,
   'balances' | 'balancesAt' | 'items' | 'incomes' | 'phases'
->
+> & { loans?: Loan[] }
+
+/** Money lent since the balance was entered, less what came back since. */
+function lentSince(src: BalanceSource, match: (l: Loan) => boolean): number {
+  const since = src.balancesAt
+  let net = 0
+  for (const l of src.loans ?? []) {
+    if (!match(l)) continue
+    if (l.at > since) net += l.amt
+    for (const r of l.repayments) if (r.at > since) net -= r.amt
+  }
+  return net
+}
+
+/** What is still owed on a loan. */
+export function owed(l: Loan): number {
+  return Math.max(0, l.amt - l.repayments.reduce((s, r) => s + r.amt, 0))
+}
+
+/**
+ * One account now: what was entered for it, less money lent from it since,
+ * plus what came back. Expenses are recorded by how they were paid, not
+ * from an account, so they come off the total rather than any one account.
+ */
+export function accountNow(src: BalanceSource, acc: Account): number {
+  return (src.balances[acc.id]?.[acc.cur] ?? 0) - lentSince(src, (l) => l.accountId === acc.id)
+}
+
+/** Spending recorded since the balance was entered, in one currency. */
+export function spentSince(src: BalanceSource, code: string): number {
+  return src.items
+    .filter((i) => i.cur === code && i.at > src.balancesAt)
+    .reduce((s, i) => s + i.amount, 0)
+}
+
+/** Income received since the balance was entered, in one currency. */
+export function receivedSince(src: BalanceSource, code: string): number {
+  return src.incomes
+    .filter((i) => i.cur === code && !!i.receivedAt && i.receivedAt > src.balancesAt)
+    .reduce((s, i) => s + i.amt, 0)
+}
 
 /**
  * What the records say one currency stands at now: the check-up total,
@@ -160,14 +200,12 @@ export type BalanceSource = Pick<
  * still count here.
  */
 export function runningBalance(src: BalanceSource, code: string): number {
-  const since = src.balancesAt
-  const spent = src.items
-    .filter((i) => i.cur === code && i.at > since)
-    .reduce((s, i) => s + i.amount, 0)
-  const received = src.incomes
-    .filter((i) => i.cur === code && !!i.receivedAt && i.receivedAt > since)
-    .reduce((s, i) => s + i.amt, 0)
-  return snapshotTotal(src.balances, code) - spent + received
+  return (
+    snapshotTotal(src.balances, code) -
+    spentSince(src, code) +
+    receivedSince(src, code) -
+    lentSince(src, (l) => l.cur === code)
+  )
 }
 
 /**
