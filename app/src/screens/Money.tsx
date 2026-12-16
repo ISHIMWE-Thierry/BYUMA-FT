@@ -803,8 +803,8 @@ export function PlansScreen({ app }: { app: App }) {
       {/* ---------------- how spendable is born ---------------- */}
       <div className="sum-card">
         <div className="sum-row">
-          <span>Money in hand</span>
-          <span>{app.fmtIn(app.balance, activeCur)}</span>
+          <span>Total balance</span>
+          <span>{app.fmtIn(app.balanceAll, activeCur)}</span>
         </div>
         <div className="sum-row">
           <span>Plans</span>

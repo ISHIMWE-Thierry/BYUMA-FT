@@ -4039,11 +4039,3 @@
   flex-wrap: wrap;
 }
 
-.fp-safety {
-  margin-top: 22px;
-}
-
-.fp-safety .fp-row svg {
-  flex: none;
-  color: var(--muted);
-}

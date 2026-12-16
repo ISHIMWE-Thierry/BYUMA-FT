@@ -503,6 +503,19 @@ await bob.page.click('.sheet-go')
 await bob.page.waitForSelector('button[aria-label="Plan Rent"]', { state: 'detached', timeout: 5000 })
 check('and a plan is removed from its own row', spendOf(await card()) === spendOf(paidSome))
 
+// The safety net comes from the same Add button; the old fixed line is gone.
+check('there is no fixed safety-net line', (await bob.page.locator('.fp-safety').count()) === 0 && (await bob.page.locator('button[aria-label="Safety net"]').count()) === 0)
+await add('Safety net')
+await bob.page.fill('input[aria-label="Safety net amount"]', '10000')
+await bob.page.click('.fp-add-box >> text=Set safety net')
+await bob.page.waitForSelector('button[aria-label="Safety net"]', { timeout: 5000 })
+const withSafety = await card()
+check('＋ Add sets the safety net, and 70% of it comes off spendable', spendOf(paidSome) - spendOf(withSafety) === 7000, `${spendOf(paidSome)} → ${spendOf(withSafety)}`)
+await bob.page.click('button[aria-label="Safety net"]')
+await bob.page.click('.plan-item .mini-form >> text=Remove')
+await bob.page.waitForSelector('button[aria-label="Safety net"]', { state: 'detached', timeout: 5000 })
+check('and it is removed from its own row', spendOf(await card()) === spendOf(paidSome))
+
 // One Cash, several currencies: a field for each under it.
 const totalOf = async () => {
   const t = await card()
@@ -541,6 +554,7 @@ const after = await totalOf()
 check('an account switched out of the total leaves money in hand', before - after === 100000, `${before} → ${after}`)
 const allAfter = await allOf()
 check('and the total balance too', allBefore - allAfter === 100000, `${allBefore} → ${allAfter}`)
+const spendNoSaving = spendOf(await card())
 
 // A savings account, in its own group on Update balance.
 await bob.page.click('.card-footer-btn >> text=Update balance')
@@ -569,6 +583,8 @@ const inHandNow = await totalOf()
 check('savings stay out of money in hand', inHandNow === after, `${after} → ${inHandNow}`)
 check('and show on their own line', (await savingsOf()) === 100000, String(await savingsOf()))
 check('the total balance is money in hand plus savings', withSaving === inHandNow + 100000, `${withSaving} = ${inHandNow} + 100000`)
+const spendSaving = spendOf(await card())
+check('savings count in spendable', spendSaving - spendNoSaving === 100000, `${spendNoSaving} → ${spendSaving}`)
 
 // An account holding money can still change its currency: RWF swapped for
 // USD carries the amount across, and the field follows.

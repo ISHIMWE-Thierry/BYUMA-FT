@@ -17,6 +17,7 @@ const KINDS: { k: AddKind; label: string }[] = [
   { k: 'income', label: 'Expected income' },
   { k: 'lent', label: 'Money lent' },
   { k: 'debt', label: 'Debt' },
+  { k: 'safety', label: 'Safety net' },
 ]
 
 /**
@@ -25,15 +26,15 @@ const KINDS: { k: AddKind; label: string }[] = [
  *
  *   Money in hand — the big number: the everyday accounts only, what can
  *   be reached now. Not savings, not money lent, not income still to come.
- *   Under it: Spendable (money in hand less plans set aside, the safety
- *   net and debts, plus income counted in early), Savings, Planned
- *   spending (every plan in full), Planned income, and the Total balance —
- *   money in hand and savings together. An account switched out of the
- *   total is in none of them. Update balance is at its foot.
- *   ＋ Add — a plan, expected income, money lent, or a debt.
- *   Plans, Expected income, Money lent, Debts — each shown once it has
- *   something in it; tap a row to change it, pay it back, or remove it.
- *   Safety net — one line, leading to where it is set.
+ *   Under it: Spendable (the total balance, savings included, less plans
+ *   set aside, the safety net and debts, plus income counted in early),
+ *   Savings, Planned spending (every plan in full), Planned income, and
+ *   the Total balance — money in hand and savings together. An account
+ *   switched out of the total is in none of them. A line reading zero is
+ *   left out. Update balance is at the card's foot.
+ *   ＋ Add — a plan, expected income, money lent, a debt, or the safety net.
+ *   Plans, Expected income, Money lent, Debts, Safety net — each shown once
+ *   it has something in it; tap a row to change it, pay it back, or remove it.
  */
 export function Position({ app }: { app: App }) {
   const { data, activeCur, balance, plansOff, safetyOff, debtsOff, spend } = app
@@ -56,7 +57,9 @@ export function Position({ app }: { app: App }) {
           ? !!app.loanForm && !app.loanForm.owe
           : kind === 'debt'
             ? !!app.loanForm?.owe
-            : false
+            : kind === 'safety'
+              ? !!app.safetyForm
+              : false
   useEffect(() => {
     if (kind && !formOpen) {
       setKind(null)
@@ -107,6 +110,11 @@ export function Position({ app }: { app: App }) {
     if (app.incomeForm?.id === i.id) return app.setIncomeForm(null)
     closeAdd()
     app.openIncomeForm(i)
+  }
+  const editSafety = () => {
+    if (app.safetyForm && kind !== 'safety') return app.setSafetyForm(null)
+    closeAdd()
+    app.openSafety()
   }
   const payBack = (l: Loan) => {
     if (app.repay?.loanId !== l.id) closeAdd()
@@ -185,6 +193,7 @@ export function Position({ app }: { app: App }) {
           {kind === 'plan' && <PlanFormBox app={app} />}
           {kind === 'income' && <IncomeFormBox app={app} />}
           {(kind === 'lent' || kind === 'debt') && <LoanBox app={app} />}
+          {kind === 'safety' && <SafetyBox app={app} />}
           {!kind && (
             <button type="button" className="card-footer-btn fp-door" onClick={closeAdd}>
               Cancel
@@ -283,21 +292,32 @@ export function Position({ app }: { app: App }) {
       <LoanList app={app} label="Money lent" loans={lent} total={m(app.fmtIn(inView(lent), activeCur)) + ' owed to you'} onTap={payBack} />
       <LoanList app={app} label="Debts" loans={debts} total={m(app.fmtIn(inView(debts), activeCur)) + ' you owe'} onTap={payBack} />
 
-      {/* ---------------- safety net: one line ---------------- */}
-      <div className="list-card fp-safety">
-        <button type="button" className="fp-row fp-loan" onClick={app.goPlans}>
-          <span className="plan-main">
-            <span className="plan-name">Safety net</span>
-            <span className="plan-date">
-              {data.safety.amt > 0
-                ? m(app.fmtIn(data.safety.amt, data.safety.cur)) + ' · 70% held back'
-                : 'Not set'}
-            </span>
-          </span>
-          <span className="fp-amt">{m(app.fmtIn(safetyOff, activeCur))}</span>
-          <ChevronRight />
-        </button>
-      </div>
+      {/* ---------------- safety net, once set ---------------- */}
+      {data.safety.amt > 0 && (
+        <>
+          <div className="section-head">
+            <span className="section-label">Safety net</span>
+            <span className="section-total">{m(app.fmtIn(safetyOff, activeCur))} held back</span>
+          </div>
+          <div className="list-card">
+            <div className="plan-item">
+              <button
+                type="button"
+                className="fp-row fp-loan"
+                aria-label="Safety net"
+                onClick={editSafety}
+              >
+                <span className="plan-main">
+                  <span className="plan-name">For emergencies</span>
+                  <span className="plan-date">70% held back</span>
+                </span>
+                <span className="fp-amt">{m(app.fmtIn(data.safety.amt, data.safety.cur))}</span>
+              </button>
+              {app.safetyForm && kind !== 'safety' && <SafetyBox app={app} inCard />}
+            </div>
+          </div>
+        </>
+      )}
     </div>
   )
 }
@@ -499,6 +519,79 @@ function RepayBox({ app }: { app: App }) {
           onClick={app.saveRepay}
         >
           {loan.owe ? 'Paid' : 'Paid back'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * The safety net: one amount, in one currency. 70% of it is held back from
+ * spendable. Set from the Add button; changed or removed from its own row.
+ */
+function SafetyBox({ app, inCard }: { app: App; inCard?: boolean }) {
+  const f = app.safetyForm
+  if (!f) return null
+  const set = app.data.safety.amt > 0
+  return (
+    <div className="mini-form fp-form">
+      <div
+        className="money-row"
+        style={{ marginBottom: 0, borderColor: app.errField === 'safety' ? DANGER : LINE }}
+      >
+        <span className="money-code">{f.cur}</span>
+        <input
+          className="money-input"
+          type="text"
+          inputMode="decimal"
+          aria-label="Safety net amount"
+          placeholder="0"
+          autoFocus={!inCard}
+          value={app.fSafety ? groupTyped(app.fSafety) : ''}
+          onChange={(e) => app.editSafety(e.target.value)}
+        />
+      </div>
+      {app.selCurs.length > 1 && (
+        <div className="pick-row">
+          {app.selCurs.map((c) => (
+            <button
+              key={c}
+              type="button"
+              className="pick-chip"
+              style={pick(c === f.cur, '#faf9fc', '#4b4f5e')}
+              onClick={() => app.setSafetyForm({ cur: c })}
+            >
+              {c}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="helper" style={{ marginTop: 8 }}>
+        70% of it is kept off spendable.
+      </div>
+      <FormError message={app.errField === 'safety' ? app.formError : ''} />
+      <div className="form-actions">
+        {set ? (
+          <button
+            type="button"
+            className="editor-cancel"
+            style={{ color: DANGER }}
+            onClick={app.resetSafety}
+          >
+            Remove
+          </button>
+        ) : (
+          <button type="button" className="editor-cancel" onClick={() => app.setSafetyForm(null)}>
+            Cancel
+          </button>
+        )}
+        <button
+          type="button"
+          className="editor-save"
+          style={{ background: ACCENT, borderColor: LINE }}
+          onClick={() => app.saveSafety()}
+        >
+          {set ? 'Save' : 'Set safety net'}
         </button>
       </div>
     </div>

@@ -210,7 +210,7 @@ export interface LoanForm {
 }
 
 /** What the one Add button on Finances can add. */
-export type AddKind = 'plan' | 'income' | 'lent' | 'debt'
+export type AddKind = 'plan' | 'income' | 'lent' | 'debt' | 'safety'
 
 export interface PhaseForm {
   id: string | null
@@ -329,6 +329,8 @@ export function useApp() {
   const [planForm, setPlanForm] = useState<PlanForm | null>(null)
   const [incomeForm, setIncomeForm] = useState<IncomeForm | null>(null)
   const [fSafety, setFSafety] = useState('')
+  /** The safety-net form on Finances is open, with its staged currency. */
+  const [safetyForm, setSafetyForm] = useState<{ cur: string } | null>(null)
   const [rateEdit, setRateEdit] = useState<{ code: string; value: string } | null>(null)
 
   // inline editor
@@ -760,6 +762,7 @@ export function useApp() {
       setPhaseRec(null)
       setLoanForm(null)
       setRepay(null)
+      setSafetyForm(null)
     },
     [resetForms],
   )
@@ -1185,6 +1188,7 @@ export function useApp() {
   const goPlans = useCallback(() => {
     setPlanForm(null)
     setIncomeForm(null)
+    setSafetyForm(null)
     setFSafety(data.safety.amt ? String(data.safety.amt) : '')
     clearErr()
     setScreen('plans')
@@ -1354,17 +1358,28 @@ export function useApp() {
   const saveSafety = useCallback(() => {
     const amt = Number(fSafety) || 0
     if (amt <= 0) return fail('safety', 'Give it an amount first.')
-    setData((d) => ({ ...d, safety: { ...d.safety, amt } }))
+    // The form on Finances stages its currency; the Plans screen sets it live.
+    const cur = safetyForm?.cur
+    setData((d) => ({ ...d, safety: { amt, cur: cur ?? d.safety.cur } }))
+    setSafetyForm(null)
     clearErr()
     showToast('Safety net set.', 'ok')
-  }, [fSafety, fail, clearErr, showToast])
+  }, [fSafety, safetyForm, fail, clearErr, showToast])
 
   const resetSafety = useCallback(() => {
     setData((d) => ({ ...d, safety: { ...d.safety, amt: 0 } }))
     setFSafety('')
+    setSafetyForm(null)
     clearErr()
-    showToast('Safety net reset.', 'ok')
+    showToast('Safety net removed.', 'ok')
   }, [clearErr, showToast])
+
+  /** Open the safety-net form, filled with what is set now. */
+  const openSafety = useCallback(() => {
+    setFSafety(data.safety.amt ? String(data.safety.amt) : '')
+    setSafetyForm({ cur: data.safety.cur })
+    clearErr()
+  }, [data.safety, clearErr])
 
   const setSafetyCur = useCallback((cur: string) => {
     setData((d) => ({ ...d, safety: { ...d.safety, cur } }))
@@ -1932,13 +1947,15 @@ export function useApp() {
       setIncomeForm(null)
       setLoanForm(null)
       setRepay(null)
+      setSafetyForm(null)
       clearErr()
       if (kind === 'plan') setPlanForm({ id: null, name: '', amt: '', cur: mainCur, prio: 1, date: '' })
       if (kind === 'income')
         setIncomeForm({ id: null, name: '', amt: '', cur: mainCur, date: '', counted: false })
       if (kind === 'lent' || kind === 'debt') openLoanForm(kind === 'debt')
+      if (kind === 'safety') openSafety()
     },
-    [mainCur, clearErr, openLoanForm],
+    [mainCur, clearErr, openLoanForm, openSafety],
   )
 
   const openRepay = useCallback(
@@ -2285,7 +2302,7 @@ export function useApp() {
   //   Total balance — every account counted in the total, savings too;
   //   Money in hand — the everyday ones only: what can be reached now;
   //   Savings — the difference: money put away.
-  // Spendable starts from money in hand, so savings are never spent.
+  // Spendable starts from the total balance, savings included.
   const balanceAll = totalBalance(data.rates, data, selCurs, activeCur)
   const balance = totalBalance(
     data.rates,
@@ -2321,8 +2338,9 @@ export function useApp() {
   const incomeIn = countedIncome(data.rates, data.incomes, activeCur)
   // What you owe is as certain as a P1: it comes off spendable in full.
   const debtsOff = debtsTake(data.rates, data.loans, activeCur)
-  const spend = balance - plansOff - safetyOff - debtsOff + incomeIn
-  const shortfall = p1Shortfall(data.rates, balance - debtsOff, data.plans, activeCur)
+  // Spendable counts savings too: they are yours to use, just not in hand.
+  const spend = balanceAll - plansOff - safetyOff - debtsOff + incomeIn
+  const shortfall = p1Shortfall(data.rates, balanceAll - debtsOff, data.plans, activeCur)
 
   return {
     // state
@@ -2364,6 +2382,8 @@ export function useApp() {
     planForm,
     incomeForm,
     fSafety,
+    safetyForm,
+    setSafetyForm,
     editId,
     eAmt,
     eNote,
@@ -2471,6 +2491,7 @@ export function useApp() {
     editSafety,
     saveSafety,
     resetSafety,
+    openSafety,
     setSafetyCur,
     signUp,
     signIn,
