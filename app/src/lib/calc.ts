@@ -514,3 +514,65 @@ export function topCategories(
     .sort((a, b) => b.value - a.value)
     .slice(0, 5)
 }
+
+/* ------------------------------------------------------------------
+   Habits.
+------------------------------------------------------------------ */
+
+/** The day after a yyyy-mm-dd, as yyyy-mm-dd. */
+function nextDay(day: string): string {
+  const [y, m, d] = day.split('-').map(Number)
+  return dayKey(new Date(y, m - 1, d + 1, 12).getTime())
+}
+
+export interface Streak {
+  /** Days in a row with at least one expense, up to today. */
+  current: number
+  /** The longest such run ever. */
+  best: number
+  /** Whether today already counts. */
+  today: boolean
+}
+
+/**
+ * The recording streak. A day with nothing recorded yet does not break it
+ * until the day is over: until midnight, yesterday's run still stands and
+ * one expense today extends it.
+ */
+export function streaks(items: Expense[], now: number = Date.now()): Streak {
+  const days = new Set(items.map((i) => dayKey(i.at)))
+  const today = days.has(dayKey(now))
+  let at = new Date(now)
+  at.setHours(12, 0, 0, 0)
+  if (!today) at = new Date(at.getTime() - DAY)
+  let current = 0
+  while (days.has(dayKey(at.getTime()))) {
+    current++
+    at = new Date(at.getTime() - DAY)
+  }
+  let best = 0
+  let run = 0
+  let prev = ''
+  for (const d of [...days].sort()) {
+    run = prev && nextDay(prev) === d ? run + 1 : 1
+    best = Math.max(best, run)
+    prev = d
+  }
+  return { current, best: Math.max(best, current), today }
+}
+
+/**
+ * Categories with the most recently used first, so the one used this
+ * morning is one tap away; never-used ones keep their own order after.
+ */
+export function recentCats(cats: string[], items: Expense[]): string[] {
+  const last = new Map<string, number>()
+  for (const i of items) {
+    const k = i.note.trim().toLowerCase()
+    if (k && (last.get(k) ?? 0) < i.at) last.set(k, i.at)
+  }
+  return cats
+    .map((c, ix) => ({ c, ix, t: last.get(c.toLowerCase()) ?? 0 }))
+    .sort((a, b) => b.t - a.t || a.ix - b.ix)
+    .map((x) => x.c)
+}

@@ -25,7 +25,7 @@ mkdirSync(OUT, { recursive: true })
 
 const browser = await chromium.launch({
   executablePath:
-    process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome',
+    process.env.CHROMIUM_PATH || undefined,
 })
 
 let failures = 0
@@ -157,12 +157,42 @@ for (const device of DEVICES) {
     await page.click('.cta')
   }
   await page.waitForTimeout(300)
+  await shoot(page, device, '2.1-home-top')
   await page.evaluate(() => document.querySelector('.scroll').scrollTo(0, 99999))
   await page.waitForTimeout(200)
   await shoot(page, device, '2.1-home')
-  await page.click('.spent-card')
-  await page.waitForTimeout(250)
-  await shoot(page, device, '2.1-home-covered')
+  await page.evaluate(() => document.querySelector('.scroll').scrollTo(0, 0))
+
+  // A new category, named right on Home: Record has to stay in view.
+  await page.click('.amount-display')
+  await page.fill('input[aria-label="Amount"]', '1500')
+  await page.click('.method-btn >> text=Cash')
+  await page.click('button[aria-label="New category"]')
+  await page.fill('.note-field', 'Books')
+  await page.waitForTimeout(400)
+  await shoot(page, device, '2.2-new-category')
+  const ctaBox = await page.locator('.cta').boundingBox()
+  if (!ctaBox || ctaBox.y + ctaBox.height > device.height) {
+    failures++
+    console.log('  ✗ Record is out of view while a new category is typed')
+  }
+  await page.click('.cta')
+  await page.waitForTimeout(300)
+  if ((await page.locator('.chip >> text=Books').count()) === 0) {
+    failures++
+    console.log('  ✗ the new category is not on the chips after recording')
+  }
+
+  // Money in, from the quiet link under the recorder.
+  await page.click('text=Record income')
+  await page.fill('input[aria-label="Income amount"]', '50000')
+  await page.fill('input[aria-label="Where it came from"]', 'Salary')
+  await shoot(page, device, '2.3-income')
+  await page.click('.income-card .editor-save')
+  await page.waitForTimeout(300)
+  await page.evaluate(() => document.querySelector('.scroll').scrollTo(0, 99999))
+  await page.waitForTimeout(200)
+  await shoot(page, device, '2.3-home-with-income')
   await page.evaluate(() => document.querySelector('.scroll').scrollTo(0, 0))
 
   // the history tab, and one row's editor
@@ -241,7 +271,8 @@ for (const device of DEVICES) {
   await page.click('.seg-btn >> text=Bars')
 
   // 4.1 Profile
-  await page.click('.tab >> text="Account"')
+  await page.click('.tab >> text="Home"')
+  await page.click('button[aria-label="Profile"]')
   await page.waitForSelector('text=Main currency')
   await shoot(page, device, '4.1-profile')
 
@@ -261,6 +292,9 @@ for (const device of DEVICES) {
   await page.fill('.cat-edit input', 'Food shop')
   await shoot(page, device, '2.2-category-rename')
   await page.click('.cat-edit-cancel')
+  await page.click('button[aria-label="Back"]')
+  // Profile is stepped into from Home, so Back from it is Home again.
+  await page.waitForSelector('text=Main currency')
   await page.click('button[aria-label="Back"]')
 
   // 6.1 Accounts, on the Balance screen: one line each — Albaraka, TL, 700
@@ -314,7 +348,8 @@ for (const device of DEVICES) {
   await page.waitForSelector('.phase-strip', { timeout: 8000 })
 
   // 6.6 Ways of paying and reminders, in Profile
-  await page.click('.tab >> text="Account"')
+  await page.click('.tab >> text="Home"')
+  await page.click('button[aria-label="Profile"]')
   await page.waitForSelector('text=Ways of paying')
   await page.click('button[aria-label="Hide MoMo"]')
   await page.waitForTimeout(300)

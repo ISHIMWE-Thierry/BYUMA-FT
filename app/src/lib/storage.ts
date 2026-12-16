@@ -188,6 +188,7 @@ function asIncomes(v: unknown): Income[] {
       date: typeof i.date === 'string' ? i.date : '',
       counted: !!i.counted,
       ...(typeof i.receivedAt === 'number' ? { receivedAt: i.receivedAt } : {}),
+      ...(i.recorded ? { recorded: true } : {}),
     }))
     .filter((i) => i.amt > 0)
 }

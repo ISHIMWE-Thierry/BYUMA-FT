@@ -69,6 +69,8 @@ export interface Income {
   counted: boolean
   /** Set when the Received button is pressed: it is in the balance now. */
   receivedAt?: number
+  /** Recorded as it came in, from Home, rather than planned for. */
+  recorded?: boolean
 }
 
 /** What should remain if every plan happened and the musts were paid. */

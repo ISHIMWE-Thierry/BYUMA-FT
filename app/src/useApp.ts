@@ -23,8 +23,10 @@ import {
   dueSoon,
   p1Shortfall,
   plansTake,
+  recentCats,
   safetyTake,
   shortDate,
+  streaks,
   totalBalance,
 } from './lib/calc'
 import { passkeyAvailable, registerPasskey, verifyPasskey } from './lib/passkey'
@@ -274,6 +276,8 @@ export function useApp() {
   const [amt, setAmt] = useState('')
   const [method, setMethod] = useState<Method | null>(null)
   const [note, setNote] = useState('')
+  // Money coming in, recorded from Home: closed while null.
+  const [incomeRec, setIncomeRec] = useState<{ amt: string; name: string } | null>(null)
   // True while the amount is being typed: the tab bar steps aside so the
   // phone's keyboard does not cover the ways of paying.
   const [typing, setTyping] = useState(false)
@@ -1005,6 +1009,38 @@ export function useApp() {
     setMethod(null)
     showToast('Recorded ' + fmt(num) + '.', 'ok')
   }, [num, method, note, mainCur, fmt, showToast])
+
+  /**
+   * Money that came in, recorded as it arrives: it joins the balance at
+   * once, like an expected income marked Received, and sits with the
+   * incomes on the Plans screen where it can be undone.
+   */
+  const recordIncome = useCallback(() => {
+    if (!incomeRec) return
+    const v = toNumber(incomeRec.amt)
+    if (v <= 0) return fail('incamt', 'Give it an amount.')
+    const name = incomeRec.name.trim() || 'Income'
+    const now = Date.now()
+    setData((d) => ({
+      ...d,
+      incomes: [
+        {
+          id: newId(),
+          name,
+          amt: v,
+          cur: mainCur,
+          date: today(),
+          counted: false,
+          receivedAt: now,
+          recorded: true,
+        },
+        ...d.incomes,
+      ],
+    }))
+    setIncomeRec(null)
+    clearErr()
+    showToast(fmt(v) + ' in, from ' + name + '.', 'ok')
+  }, [incomeRec, mainCur, fail, clearErr, fmt, showToast])
 
   const askDelete = useCallback(
     (item: Expense) => {
@@ -2001,10 +2037,11 @@ export function useApp() {
     return freq
   }, [data.items])
 
-  const orderedCats = useMemo(
-    () => data.cats.slice().sort((a, b) => (catFreq[b] || 0) - (catFreq[a] || 0)),
-    [data.cats, catFreq],
-  )
+  // The one used most recently first, so this morning's coffee is one tap away.
+  const orderedCats = useMemo(() => recentCats(data.cats, data.items), [data.cats, data.items])
+
+  /** Days in a row with something recorded, and the best run. */
+  const streak = useMemo(() => streaks(data.items), [data.items])
 
   // The card shows one ultimate total, not a slice per currency: every
   // currency's money, plans and income are converted at the current rates
@@ -2091,6 +2128,8 @@ export function useApp() {
     counted,
     due,
     typing,
+    incomeRec,
+    streak,
     accForm,
     phaseForm,
     viewPhase,
@@ -2103,6 +2142,7 @@ export function useApp() {
     setMethod,
     setNote,
     setTyping,
+    setIncomeRec,
     setFName,
     setFEmail,
     setFPass,
@@ -2180,6 +2220,7 @@ export function useApp() {
     goForgot,
     sendReset,
     record,
+    recordIncome,
     askDelete,
     openEditor,
     saveEdit,
