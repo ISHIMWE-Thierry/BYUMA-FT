@@ -228,7 +228,6 @@ for (const device of DEVICES) {
   await page.waitForSelector('text=What do you have now?')
   // One line per account, each in its own currency.
   await page.fill('input[aria-label="Cash balance"]', '840000')
-  await page.fill('input[aria-label="Bank balance"]', '500000')
   await shoot(page, device, '3.2-balance')
   await page.click('.btn-save')
   await page.waitForSelector('text=What you have', { timeout: 8000 })
@@ -327,7 +326,9 @@ for (const device of DEVICES) {
   await page.waitForSelector('text=What do you have now?')
   await page.click('text=＋ Add an account')
   await page.fill('input[placeholder="What is it? Ziraat, Albaraka…"]', 'Albaraka')
+  // Albaraka holds TL only: TL on, RWF off.
   await page.click('.mini-form .pick-chip >> text=TL')
+  await page.click('.mini-form .pick-chip >> text=RWF')
   await shoot(page, device, '6.1-account-form')
   await page.click('text=Add account')
   await page.waitForSelector('input[aria-label="Albaraka balance"]', { timeout: 8000 })
@@ -338,8 +339,22 @@ for (const device of DEVICES) {
   await page.waitForSelector('.mini-form-card', { timeout: 8000 })
   await shoot(page, device, '6.2-account-change')
   await page.click('.mini-form-card >> text=Cancel')
+  // Cash holds RWF, TL and USD: a field for each, under it.
+  await page.click('button[aria-label="Change Cash"]')
+  await page.click('.mini-form-card .pick-chip >> text=TL')
+  await page.click('.mini-form-card .pick-chip >> text=USD')
+  await page.click('.mini-form-card >> text=Save changes')
+  await page.waitForSelector('input[aria-label="Cash TL balance"]', { timeout: 8000 })
+  await page.fill('input[aria-label="Cash TL balance"]', '40')
+  await shoot(page, device, '6.2-cash-currencies')
+  // A savings account, from its own link.
+  await page.click('text=＋ Add a savings account')
+  await page.fill('.mini-form input.field', 'Equity Saving')
+  await shoot(page, device, '6.2-savings-form')
+  await page.click('.mini-form >> text=Add savings')
+  await page.waitForSelector('input[aria-label="Equity Saving balance"]', { timeout: 8000 })
   // A new balance simply replaces the old one.
-  await page.fill('input[aria-label="Cash balance"]', '800000')
+  await page.fill('input[aria-label="Cash RWF balance"]', '800000')
   await page.click('.btn-save')
   await page.waitForSelector('text=What you have', { timeout: 8000 })
 

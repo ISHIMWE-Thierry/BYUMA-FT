@@ -3973,3 +3973,59 @@
 .fp-spendable .bal-row .bal-label {
   margin-left: 0;
 }
+
+/* ==================================================================
+   Accounts holding several currencies; savings; left out of the total
+================================================================== */
+
+.acc-curs-label {
+  margin-top: 12px;
+  font: 400 12px/1 var(--font-text);
+  color: var(--muted);
+}
+
+.acc-switch-hint {
+  display: block;
+  margin-top: 4px;
+}
+
+/* Update balance: a Cash holding several currencies gets a field for each,
+   under its name. */
+.bal-curs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 10px 12px 54px;
+}
+
+.bal-curs .bal-line-amt {
+  width: 100%;
+}
+
+/* Finances: the same, one line per currency. */
+.fp-acc + .fp-acc,
+.fp-group + .fp-acc {
+  border-top: 1px solid var(--divider);
+}
+
+.fp-cur {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 16px 10px 56px;
+  font: 400 13px/1 var(--font-text);
+  color: var(--ink-2);
+}
+
+.fp-group {
+  padding: 14px 16px 6px;
+  border-top: 1px solid var(--divider);
+  font: 400 11.5px/1 var(--font-text);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Spendable leads the screen now. */
+.fp-spendable {
+  margin-top: 14px;
+}

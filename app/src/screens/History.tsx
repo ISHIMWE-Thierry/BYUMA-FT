@@ -217,7 +217,7 @@ function NewPhase({ app }: { app: App }) {
         </label>
       </div>
       <div className="helper" style={{ marginTop: 8 }}>
-        No end yet? It runs until you end it, and what you record falls into it.
+        No end date: it runs until you end it.
       </div>
       <FormError
         message={['phname', 'phfrom', 'phto'].includes(app.errField) ? app.formError : ''}

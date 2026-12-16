@@ -140,17 +140,21 @@ day-by-day strip.
 
 **Finances** is the fourth tab, read top to bottom as a sum:
 
-1. **Accounts & savings** — what each account holds, in its own currency;
-   a savings account (switched on in the account's form) is listed after
-   the others. Under them, what was spent and what came in since you last
-   entered the balances, and the **Total balances**.
-2. **Money lent** — **＋ Lend money**: to whom, how much, from which
-   account. It leaves that account and the total at once, and is never
-   counted as spending. Tap a loan when it is paid back, in part or all
-   (leave the amount empty for all of it); it returns to the same account.
-3. **Plans** — what is set aside for each, P1 to P3.
-4. **Safety net** — what you keep back, and the 70% held of it.
-5. **Spendable** — Total balances, less the plans and the safety net.
+1. **Spendable** — Total balances, less the plans and the safety net.
+   It comes first because it is the figure you check.
+2. **Accounts & savings** — what each account holds; an account with
+   several currencies shows a line for each. Savings accounts sit in their
+   own group. An account switched out of the total is still listed, marked
+   "not in the total". Under them, what was spent and what came in since
+   you last entered the balances, and the **Total balances**.
+3. **Money lent** — **＋ Lend money**: to whom, how much, in which
+   currency, from which account. It leaves that account and the total at
+   once, and is never counted as spending. Lending in a currency the
+   account did not hold adds that currency to it. Tap a loan when it is
+   paid back, in part or all (leave the amount empty for all of it); it
+   returns to the same account.
+4. **Plans** — what is set aside for each, P1 to P3.
+5. **Safety net** — what you keep back, and the 70% held of it.
 
 **Your balance.** On **Finances → Update balance**, type what each
 account actually holds. From then on every expense you record comes off
@@ -160,14 +164,18 @@ drifted — cash spent and never recorded — enter it again and it simply
 replaces the old one.
 
 **Accounts** are the places the money sits — Ziraat, Albaraka, Vakıf, the
-cash in your pocket. Each one holds **one currency**, so Update balance is one
-line per account: *Albaraka, TL, 700*. Everyone starts with **Cash** and
-**Bank** in their main currency; **＋ Add an account** names another and
-picks its currency, and tapping a name changes or removes it. Money in
-two currencies is two accounts — "Cash" and "Cash TL" — which is also how
-an older save is read. Accounts are for the balance only, not for
-recording an expense. The one balance is every account added together at
-today's rates, in whichever currency you are looking at.
+cash in your pocket. One account can hold **several currencies**: Cash
+with RWF, TL and USD is one account with a field for each on Update
+balance. Everyone starts with **Cash** in their main currency;
+**＋ Add an account** names another and picks what it holds, and tapping a
+name changes or removes it. **＋ Add a savings account** does the same for
+savings, which are listed apart. Switch off **Count in total balance** for
+an account you want to see but not spend from; it is left out of Total
+balances and Spendable. An older save with "Cash" and "Cash TL" is read as
+one Cash account, and an unused, empty "Bank" is dropped. Accounts are for
+the balance only, not for recording an expense. The balance is every
+counted account added together at today's rates, in whichever currency
+you are looking at.
 
 **Plans** (Finances → Plans) is where you protect money before it is
 spent. A plan is anything you know is coming: rent, school fees, a loan

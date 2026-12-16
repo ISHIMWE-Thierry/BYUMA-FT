@@ -254,7 +254,7 @@ export function Stats({ app }: { app: App }) {
       <div className="list-card">
         {phases.length === 0 && (
           <div className="helper" style={{ margin: 0, padding: '14px 18px' }}>
-            A trip or a semester, read on its own. Start one from History.
+            Start one from History.
           </div>
         )}
         {phases.map((ph) => (

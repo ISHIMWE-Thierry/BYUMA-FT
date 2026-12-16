@@ -10,10 +10,15 @@ export interface Account {
   id: string
   name: string
   kind: Method
-  /** The one currency it holds: "Albaraka, TL, 700". */
-  cur: string
+  /**
+   * The currencies it holds, the main one first: Albaraka holds TL; Cash
+   * can hold RWF, TL and USD at once.
+   */
+  curs: string[]
   /** Money put away rather than spent from: shown as savings. */
   savings?: boolean
+  /** Shown, but left out of the total balance and of spendable. */
+  excluded?: boolean
 }
 
 /** Paid back, part or all of a loan. */

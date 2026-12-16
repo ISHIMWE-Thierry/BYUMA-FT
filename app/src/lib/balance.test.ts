@@ -187,7 +187,7 @@ describe('money lent', () => {
   it('leaves the account it was lent from, and the total, but is not spending', () => {
     const s = { ...src(840_000), loans: [lend()] }
     expect(runningBalance(s, 'RWF')).toBe(820_000)
-    expect(accountNow(s, { id: 'cash', name: 'Cash', kind: 'cash', cur: 'RWF' })).toBe(820_000)
+    expect(accountNow(s, { id: 'cash', name: 'Cash', kind: 'cash', curs: ['RWF'] }, 'RWF')).toBe(820_000)
     expect(spentSince(s, 'RWF')).toBe(0)
   })
 
@@ -209,5 +209,20 @@ describe('money lent', () => {
     }
     expect(runningBalance(s, 'RWF')).toBe(860_000)
     expect(owed(s.loans[0])).toBe(0)
+  })
+})
+
+describe('an account left out of the total', () => {
+  it('is shown but not counted, and neither is money lent from it', () => {
+    const s = {
+      ...src(0, { balances: { cash: { RWF: 840_000 }, eq: { RWF: 100_000 } } }),
+      accounts: [
+        { id: 'cash', name: 'Cash', kind: 'cash' as const, curs: ['RWF'] },
+        { id: 'eq', name: 'Equity Saving', kind: 'bank' as const, curs: ['RWF'], excluded: true },
+      ],
+      loans: [{ id: 'l', person: 'Eric', amt: 10_000, accountId: 'eq', cur: 'RWF', at: later(1), repayments: [] }],
+    }
+    expect(runningBalance(s, 'RWF')).toBe(840_000)
+    expect(accountNow(s, s.accounts[1], 'RWF')).toBe(90_000)
   })
 })

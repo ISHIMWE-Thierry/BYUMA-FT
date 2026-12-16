@@ -1,5 +1,5 @@
 import type { App } from '../useApp'
-import type { Plan } from '../types'
+import type { Account, Plan } from '../types'
 import {
   accountNow,
   dayStamp,
@@ -20,14 +20,14 @@ import { INCOME } from './Home'
 const PRIO_COLOR = { 1: DANGER, 2: VIOLET, 3: '#8f92a0' } as const
 
 /**
- * Financial position: what there is, and what can be spent of it, read top
- * to bottom as a sum.
+ * Financial position: what can be spent first, then what makes it up.
  *
- *   1. Accounts & savings — what each holds, and the total.
- *   2. Money lent — out of the accounts, owed back, never spending.
- *   3. Plans — what is set aside for what is coming.
- *   4. Safety net — what is held back for emergencies.
- *   5. Spendable — the total, less the plans and the safety net.
+ *   Spendable — the total, less the plans and the safety net.
+ *   Accounts & savings — what each holds, per currency, and the total;
+ *     an account switched out of the total is shown and left out.
+ *   Money lent — out of the accounts, owed back, never spending.
+ *   Plans — what is set aside for what is coming.
+ *   Safety net — what is held back for emergencies.
  *
  * Every figure is in the currency picked at the top; each account's own
  * line stays in its own currency.
@@ -41,7 +41,7 @@ export function Position({ app }: { app: App }) {
   const violet = !red && spend < 0
 
   // Every currency the balance touches, for the "since" lines.
-  const codes = [...new Set([...app.selCurs, ...data.accounts.map((a) => a.cur)])]
+  const codes = [...new Set([...app.selCurs, ...data.accounts.flatMap((a) => a.curs)])]
   const inView = (f: (code: string) => number) =>
     codes.reduce((s, c) => s + convert(rates, f(c), c, activeCur), 0)
   const spent = inView((c) => spentSince(data, c))
@@ -65,30 +65,67 @@ export function Position({ app }: { app: App }) {
 
       <CurrencyTabs app={app} />
 
-      {/* ---------------- 1. accounts & savings ---------------- */}
-      <div className="section-head">
-        <span className="section-label">Accounts &amp; savings</span>
-        <HideEye hidden={hideBal} onToggle={() => app.setSetting('hideBal')} />
+      {/* ---------------- spendable, first ---------------- */}
+      <div className="card card-balance fp-spendable">
+        <div className="label-eye">
+          <span className="label-sm">Spendable</span>
+          <HideEye hidden={hideBal} onToggle={() => app.setSetting('hideBal')} />
+        </div>
+        <div className="figure-42" style={{ color: red ? DANGER : violet ? VIOLET : '#14161f' }}>
+          {m(app.fmtIn(spend, activeCur))}
+        </div>
+        <div className="bal-rows">
+          <div className="bal-row">
+            <span className="bal-label">Total balances</span>
+            <span className="bal-value">{m(app.fmtIn(balance, activeCur))}</span>
+          </div>
+          <div className="bal-row">
+            <span className="bal-label">Plans</span>
+            <span className="bal-value">{m(MINUS + ' ' + app.fmtIn(plansOff, activeCur))}</span>
+          </div>
+          <div className="bal-row">
+            <span className="bal-label">Safety net</span>
+            <span className="bal-value">{m(MINUS + ' ' + app.fmtIn(safetyOff, activeCur))}</span>
+          </div>
+          {incomeIn > 0 && (
+            <div className="bal-row">
+              <span className="bal-label">Income counted in early</span>
+              <span className="bal-value">{m('+ ' + app.fmtIn(incomeIn, activeCur))}</span>
+            </div>
+          )}
+        </div>
+        {(red || violet) && (
+          <div
+            className="bal-warn"
+            style={{ background: red ? 'rgba(180,85,58,.09)' : 'rgba(123,94,199,.1)' }}
+          >
+            <span style={{ display: 'flex' }}>
+              <WarnIcon color={red ? DANGER : VIOLET} />
+            </span>
+            <span style={{ color: red ? DANGER : VIOLET }}>
+              {red
+                ? 'Under your P1 plans by ' + app.fmtIn(app.shortfall, activeCur) + '.'
+                : safetyOff > 0
+                  ? 'Eating into your safety net.'
+                  : 'Your plans leave nothing spare.'}
+            </span>
+          </div>
+        )}
       </div>
+
+      {/* ---------------- accounts & savings ---------------- */}
+      <div className="section-label">Accounts &amp; savings</div>
       <div className="list-card">
         {!entered && (
-          <div className="fp-empty">Enter what each account holds, once. Spending comes off it from then on.</div>
+          <div className="fp-empty">Enter what each account holds.</div>
         )}
-        {[...everyday, ...savings].map((a) => {
-          const Icon = MICON[a.kind]
-          return (
-            <div className="fp-row" key={a.id}>
-              <span className="acc-tile">
-                <Icon />
-              </span>
-              <span className="plan-main">
-                <span className="plan-name">{a.name}</span>
-                <span className="plan-date">{a.savings ? 'Savings · ' + a.cur : a.cur}</span>
-              </span>
-              <span className="fp-amt">{m(app.fmtIn(accountNow(data, a), a.cur))}</span>
-            </div>
-          )
-        })}
+        {everyday.map((a) => (
+          <AccountLines key={a.id} app={app} a={a} />
+        ))}
+        {savings.length > 0 && <div className="fp-group">Savings</div>}
+        {savings.map((a) => (
+          <AccountLines key={a.id} app={app} a={a} />
+        ))}
         {entered && spent > 0 && (
           <div className="fp-row fp-since">
             <span className="fp-since-label">Spent since {dayStamp(data.balancesAt)}</span>
@@ -123,7 +160,7 @@ export function Position({ app }: { app: App }) {
       <div className="list-card">
         {data.loans.length === 0 && !app.loanForm && (
           <div className="fp-empty">
-            Lent someone money? It leaves the account it came from and comes back as they repay. It is never counted as spending.
+            Lent money leaves its account. It is not spending.
           </div>
         )}
         {[...open, ...settled].map((l) => {
@@ -174,7 +211,7 @@ export function Position({ app }: { app: App }) {
       </div>
       <div className="list-card">
         {plans.length === 0 && (
-          <div className="fp-empty">Nothing planned. Rent, fees, a trip — set money aside before it is spent.</div>
+          <div className="fp-empty">Nothing planned yet.</div>
         )}
         {plans.map((p: Plan) => (
           <div className="fp-row" key={p.id}>
@@ -209,7 +246,7 @@ export function Position({ app }: { app: App }) {
               {data.safety.amt > 0 ? m(app.fmtIn(data.safety.amt, data.safety.cur)) : 'Not set'}
             </span>
             <span className="plan-date">
-              {data.safety.amt > 0 ? '70% held back, for when things go wrong' : 'Money kept back for emergencies'}
+              {data.safety.amt > 0 ? '70% held back' : 'For emergencies'}
             </span>
           </span>
           <span className="fp-amt">{m(app.fmtIn(safetyTake(rates, data.safety, activeCur), activeCur))}</span>
@@ -220,50 +257,45 @@ export function Position({ app }: { app: App }) {
         </button>
       </div>
 
-      {/* ---------------- 5. spendable ---------------- */}
-      <div className="card card-balance fp-spendable">
-        <div className="label-sm">Spendable</div>
-        <div className="figure-42" style={{ color: red ? DANGER : violet ? VIOLET : '#14161f' }}>
-          {m(app.fmtIn(spend, activeCur))}
-        </div>
-        <div className="bal-rows">
-          <div className="bal-row">
-            <span className="bal-label">Total balances</span>
-            <span className="bal-value">{m(app.fmtIn(balance, activeCur))}</span>
-          </div>
-          <div className="bal-row">
-            <span className="bal-label">Plans</span>
-            <span className="bal-value">{m(MINUS + ' ' + app.fmtIn(plansOff, activeCur))}</span>
-          </div>
-          <div className="bal-row">
-            <span className="bal-label">Safety net</span>
-            <span className="bal-value">{m(MINUS + ' ' + app.fmtIn(safetyOff, activeCur))}</span>
-          </div>
-          {incomeIn > 0 && (
-            <div className="bal-row">
-              <span className="bal-label">Income counted in early</span>
-              <span className="bal-value">{m('+ ' + app.fmtIn(incomeIn, activeCur))}</span>
-            </div>
-          )}
-        </div>
-        {(red || violet) && (
-          <div
-            className="bal-warn"
-            style={{ background: red ? 'rgba(180,85,58,.09)' : 'rgba(123,94,199,.1)' }}
-          >
-            <span style={{ display: 'flex' }}>
-              <WarnIcon color={red ? DANGER : VIOLET} />
-            </span>
-            <span style={{ color: red ? DANGER : VIOLET }}>
-              {red
-                ? 'Under your P1 plans by ' + app.fmtIn(app.shortfall, activeCur) + '.'
-                : safetyOff > 0
-                  ? 'Eating into your safety net.'
-                  : 'Your plans leave nothing spare.'}
-            </span>
-          </div>
+    </div>
+  )
+}
+
+/**
+ * One account on Finances: its amount beside it when it holds one
+ * currency, one line per currency under it when it holds several.
+ * An account left out of the total says so.
+ */
+function AccountLines({ app, a }: { app: App; a: Account }) {
+  const { data } = app
+  const m = (s: string) => (data.settings.hideBal ? '••••••' : s)
+  const Icon = MICON[a.kind]
+  const many = a.curs.length > 1
+  return (
+    <div className="fp-acc" style={{ opacity: a.excluded ? 0.6 : 1 }}>
+      <div className="fp-row">
+        <span className="acc-tile">
+          <Icon />
+        </span>
+        <span className="plan-main">
+          <span className="plan-name">{a.name}</span>
+          <span className="plan-date">
+            {[many ? a.curs.join(' · ') : a.curs[0], a.excluded ? 'not in the total' : null]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
+        </span>
+        {!many && (
+          <span className="fp-amt">{m(app.fmtIn(accountNow(data, a, a.curs[0]), a.curs[0]))}</span>
         )}
       </div>
+      {many &&
+        a.curs.map((c) => (
+          <div className="fp-cur" key={c}>
+            <span>{c}</span>
+            <span className="fp-amt">{m(app.fmtIn(accountNow(data, a, c), c))}</span>
+          </div>
+        ))}
     </div>
   )
 }
@@ -272,7 +304,6 @@ export function Position({ app }: { app: App }) {
 function LoanBox({ app }: { app: App }) {
   const f = app.loanForm!
   const err = (k: string) => (app.errField === k ? DANGER : LINE)
-  const acc = app.data.accounts.find((a) => a.id === f.accountId)
   return (
     <div className="mini-form fp-form">
       <input
@@ -289,7 +320,7 @@ function LoanBox({ app }: { app: App }) {
         style={{ borderColor: err('lperson') }}
       />
       <div className="money-row mt-9" style={{ marginBottom: 0, borderColor: err('lamt') }}>
-        <span className="money-code">{acc?.cur ?? app.mainCur}</span>
+        <span className="money-code">{f.cur}</span>
         <input
           className="money-input"
           type="text"
@@ -317,6 +348,22 @@ function LoanBox({ app }: { app: App }) {
           </button>
         ))}
       </div>
+      <div className="fp-from">In</div>
+      {
+        <div className="pick-row" style={{ marginTop: 6 }}>
+          {app.selCurs.map((c) => (
+            <button
+              key={c}
+              type="button"
+              className="pick-chip"
+              style={pick(c === f.cur, '#faf9fc', '#4b4f5e')}
+              onClick={() => app.setLoanForm({ ...f, cur: c })}
+            >
+              {c}
+            </button>
+          ))}
+        </div>
+      }
       <FormError message={['lperson', 'lamt', 'lacc'].includes(app.errField) ? app.formError : ''} />
       <div className="form-actions">
         <button type="button" className="editor-cancel" onClick={() => app.setLoanForm(null)}>
@@ -362,7 +409,7 @@ function RepayBox({ app }: { app: App }) {
         />
       </div>
       <div className="helper" style={{ marginTop: 8 }}>
-        Leave it empty for all of it. It goes back into the account it came from.
+        Empty means all of it.
       </div>
       <FormError message={app.errField === 'rpamt' ? app.formError : ''} />
       <div className="form-actions">

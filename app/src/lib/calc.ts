@@ -143,15 +143,27 @@ export function accountBalance(
 }
 
 /** What every account together held at the last check-up, in one currency. */
-export function snapshotTotal(balances: Balances, code: string): number {
-  return Object.values(balances).reduce((s, held) => s + (held?.[code] ?? 0), 0)
+export function snapshotTotal(
+  balances: Balances,
+  code: string,
+  counted: (id: string) => boolean = () => true,
+): number {
+  return Object.entries(balances).reduce(
+    (s, [id, held]) => s + (counted(id) ? (held?.[code] ?? 0) : 0),
+    0,
+  )
 }
 
 /** The part of the data the running balance is made from. */
 export type BalanceSource = Pick<
   UserData,
   'balances' | 'balancesAt' | 'items' | 'incomes' | 'phases'
-> & { loans?: Loan[] }
+> & { loans?: Loan[]; accounts?: Account[] }
+
+/** Is this account counted in the total balance? Unknown ids are. */
+function counts(src: BalanceSource, id: string): boolean {
+  return !src.accounts?.find((a) => a.id === id)?.excluded
+}
 
 /** Money lent since the balance was entered, less what came back since. */
 function lentSince(src: BalanceSource, match: (l: Loan) => boolean): number {
@@ -175,8 +187,11 @@ export function owed(l: Loan): number {
  * plus what came back. Expenses are recorded by how they were paid, not
  * from an account, so they come off the total rather than any one account.
  */
-export function accountNow(src: BalanceSource, acc: Account): number {
-  return (src.balances[acc.id]?.[acc.cur] ?? 0) - lentSince(src, (l) => l.accountId === acc.id)
+export function accountNow(src: BalanceSource, acc: Account, code: string): number {
+  return (
+    (src.balances[acc.id]?.[code] ?? 0) -
+    lentSince(src, (l) => l.accountId === acc.id && l.cur === code)
+  )
 }
 
 /** Spending recorded since the balance was entered, in one currency. */
@@ -201,10 +216,11 @@ export function receivedSince(src: BalanceSource, code: string): number {
  */
 export function runningBalance(src: BalanceSource, code: string): number {
   return (
-    snapshotTotal(src.balances, code) -
+    // Accounts left out of the total stay out, money lent from them too.
+    snapshotTotal(src.balances, code, (id) => counts(src, id)) -
     spentSince(src, code) +
     receivedSince(src, code) -
-    lentSince(src, (l) => l.cur === code)
+    lentSince(src, (l) => l.cur === code && counts(src, l.accountId))
   )
 }
 

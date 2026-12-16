@@ -113,14 +113,11 @@ export const METHOD_NAME: Record<Method, string> = { cash: 'Cash', bank: 'Bank',
  * bank. Naming more — Ziraat, Albaraka, a drawer at home — is a tap on the
  * Balance screen.
  */
-export const STANDARD: Account[] = [
-  { id: 'cash', name: 'Cash', kind: 'cash', cur: 'RWF' },
-  { id: 'bank', name: 'Bank', kind: 'bank', cur: 'RWF' },
-]
+export const STANDARD: Account[] = [{ id: 'cash', name: 'Cash', kind: 'cash', curs: ['RWF'] }]
 
-/** The two standard accounts, holding the main currency. */
+/** The account everyone starts with — cash, in the main currency. */
 export function standardAccounts(cur: string): Account[] {
-  return STANDARD.map((a) => ({ ...a, cur }))
+  return STANDARD.map((a) => ({ ...a, curs: [cur] }))
 }
 
 /** A brand new account: no expenses, and nothing in either account yet. */
@@ -136,7 +133,7 @@ export function freshData(): UserData {
     accounts: standardAccounts('RWF'),
     loans: [],
     phases: [],
-    balances: { cash: { RWF: 0 }, bank: { RWF: 0 } },
+    balances: { cash: { RWF: 0 } },
     balancesAt: 0,
     checkups: [],
     plans: [],
@@ -200,7 +197,7 @@ const KINDS: Method[] = ['cash', 'momo', 'bank']
 const isMethod = (v: unknown): v is Method => KINDS.includes(v as Method)
 
 /** An account as saved by any version. The currency arrived last, so it may be missing. */
-type RawAccount = Omit<Account, 'cur'> & { cur?: string }
+type RawAccount = Omit<Account, 'curs'> & { cur?: string; curs?: string[] }
 
 function asAccounts(v: unknown): RawAccount[] {
   if (!Array.isArray(v)) return []
@@ -211,7 +208,11 @@ function asAccounts(v: unknown): RawAccount[] {
       name: typeof a.name === 'string' && a.name.trim() ? a.name.trim() : 'Account',
       kind: isMethod(a.kind) ? a.kind : 'cash',
       ...(typeof a.cur === 'string' && a.cur.trim() ? { cur: a.cur.trim() } : {}),
+      ...(Array.isArray(a.curs)
+        ? { curs: a.curs.filter((c): c is string => typeof c === 'string' && !!c.trim()) }
+        : {}),
       ...(a.savings ? { savings: true } : {}),
+      ...(a.excluded ? { excluded: true } : {}),
     }))
 }
 
@@ -404,31 +405,74 @@ export function normalise(
     raws.push({ id, name: id === 'all' ? 'Total' : 'Account', kind: 'cash' })
   }
 
-  // One account, one currency. An account saved before that rule takes the
-  // currency it holds; one holding several is split — the first keeps the
-  // name, the others become "<name> <CUR>" — so no money is lost.
+  // An account holds one currency or several: Albaraka holds TL, Cash can
+  // hold RWF, TL and USD. The currencies it lists come first; any other it
+  // holds money in is added, so no money is ever lost.
   const pref = (c: string) => {
     const ix = selCurs.indexOf(c)
     return ix === -1 ? selCurs.length : ix
   }
-  const accounts: Account[] = []
+  let accounts: Account[] = []
   const balances: Record<string, Record<string, number>> = {}
   for (const a of raws) {
-    const inIt = Object.entries(held[a.id] ?? {}).filter(
-      ([, n]) => typeof n === 'number' && n !== 0,
+    const inIt = Object.entries(held[a.id] ?? {})
+      .filter(([, n]) => typeof n === 'number' && n !== 0)
+      .map(([c]) => c)
+      .sort((x, y) => pref(x) - pref(y))
+    const listed = a.curs?.length ? a.curs : a.cur ? [a.cur] : []
+    const curs = [...new Set([...listed, ...inIt])]
+    if (!curs.length) curs.push(mainCur)
+    accounts.push({
+      id: a.id,
+      name: a.name,
+      kind: a.kind,
+      curs,
+      ...(a.savings ? { savings: true } : {}),
+      ...(a.excluded ? { excluded: true } : {}),
+    })
+    balances[a.id] = Object.fromEntries(
+      curs.map((c) => [c, typeof held[a.id]?.[c] === 'number' ? held[a.id][c] : 0]),
     )
-    const curs = inIt.map(([c]) => c).sort((x, y) => pref(x) - pref(y))
-    const cur = a.cur ?? curs[0] ?? mainCur
-    const amount = held[a.id]?.[cur]
-    accounts.push({ id: a.id, name: a.name, kind: a.kind, cur, ...(a.savings ? { savings: true } : {}) })
-    balances[a.id] = { [cur]: typeof amount === 'number' ? amount : 0 }
-    for (const [c, n] of inIt) {
-      if (c === cur) continue
-      let id = a.id + '-' + c.toLowerCase()
-      if (raws.some((x) => x.id === id) || balances[id]) id = newId()
-      accounts.push({ id, name: a.name + ' ' + c, kind: a.kind, cur: c })
-      balances[id] = { [c]: n }
-    }
+  }
+
+  // For a while every account held exactly one currency, and a Cash holding
+  // three was split into "Cash", "Cash TL" and "Cash USD". Those fold back
+  // into the one account, with their money and anything lent from them.
+  const moved: Record<string, string> = {}
+  for (const b of accounts) {
+    if (b.curs.length !== 1) continue
+    const c = b.curs[0]
+    const home = accounts.find(
+      (a) =>
+        a !== b &&
+        !moved[a.id] &&
+        a.kind === b.kind &&
+        (b.id === a.id + '-' + c.toLowerCase() || b.name === a.name + ' ' + c),
+    )
+    if (!home) continue
+    if (!home.curs.includes(c)) home.curs.push(c)
+    balances[home.id][c] = (balances[home.id][c] ?? 0) + (balances[b.id][c] ?? 0)
+    moved[b.id] = home.id
+  }
+  accounts = accounts.filter((a) => !moved[a.id])
+  for (const id of Object.keys(moved)) delete balances[id]
+
+  const loans = asLoans(raw.loans).map((l) =>
+    moved[l.accountId] ? { ...l, accountId: moved[l.accountId] } : l,
+  )
+
+  // Everyone used to start with an empty "Bank" beside Cash. While it is
+  // still exactly that — named Bank, holding nothing, lent from by no
+  // loan — it goes: named banks are what people actually use.
+  const bank = accounts.find((a) => a.id === 'bank' && a.name === 'Bank' && a.kind === 'bank')
+  if (
+    bank &&
+    accounts.length > 1 &&
+    Object.values(balances.bank ?? {}).every((n) => n === 0) &&
+    !loans.some((l) => l.accountId === 'bank')
+  ) {
+    accounts = accounts.filter((a) => a !== bank)
+    delete balances.bank
   }
 
   // Before check-ups, every expense was taken off the balance the moment it
@@ -448,7 +492,7 @@ export function normalise(
     manualRates: Array.isArray(raw.manualRates) ? raw.manualRates : [],
     ratesFetchedAt: typeof raw.ratesFetchedAt === 'number' ? raw.ratesFetchedAt : null,
     accounts,
-    loans: asLoans(raw.loans),
+    loans,
     phases: asPhases(raw.phases),
     balances,
     balancesAt,

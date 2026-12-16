@@ -135,7 +135,7 @@ export function Profile({ app }: { app: App }) {
             <div className="toggle-label">Reminders</div>
             <div className="toggle-hint">
               {remind
-                ? 'A note two days before, and on the day, a plan or income is due.'
+                ? 'Two days before a plan or income, and on the day.'
                 : 'Nothing is sent.'}
             </div>
           </div>
