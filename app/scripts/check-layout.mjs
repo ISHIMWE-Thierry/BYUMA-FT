@@ -265,6 +265,17 @@ for (const device of DEVICES) {
   await page.waitForSelector('text=What you have', { timeout: 8000 })
   await page.waitForTimeout(300)
   await shoot(page, device, '3.5-finances-with-plans')
+  // Lending, from Finances
+  await page.click('text=＋ Lend money')
+  await page.fill('input[aria-label="Lent to"]', 'Eric')
+  await page.fill('input[aria-label="Amount lent"]', '20000')
+  await shoot(page, device, '3.6-lend-form')
+  await page.click('.fp-form .editor-save')
+  await page.waitForTimeout(300)
+  await page.evaluate(() => document.querySelector('.scroll').scrollTo(0, 99999))
+  await page.waitForTimeout(250)
+  await shoot(page, device, '3.6-finances-bottom')
+  await page.evaluate(() => document.querySelector('.scroll').scrollTo(0, 0))
 
   // Analytics with some history: overview, breakdowns, months, phases
   await page.click('.tab >> text="Analytics"')

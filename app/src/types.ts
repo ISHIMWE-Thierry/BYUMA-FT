@@ -12,6 +12,32 @@ export interface Account {
   kind: Method
   /** The one currency it holds: "Albaraka, TL, 700". */
   cur: string
+  /** Money put away rather than spent from: shown as savings. */
+  savings?: boolean
+}
+
+/** Paid back, part or all of a loan. */
+export interface Repayment {
+  id: string
+  amt: number
+  at: number
+}
+
+/**
+ * Money lent to someone. It leaves the account it was lent from and comes
+ * back to it as it is repaid. Never an expense: it is still yours.
+ */
+export interface Loan {
+  id: string
+  /** Who has it. */
+  person: string
+  amt: number
+  /** The account it left, and so its currency. */
+  accountId: string
+  cur: string
+  /** When it was lent. */
+  at: number
+  repayments: Repayment[]
 }
 
 /**
@@ -122,6 +148,8 @@ export interface UserData {
   balancesAt: number
   checkups: Checkup[]
   accounts: Account[]
+  /** Money lent out, and what has come back of it. */
+  loans: Loan[]
   phases: Phase[]
   plans: Plan[]
   incomes: Income[]

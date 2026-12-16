@@ -61,6 +61,25 @@ function AccFormBox({ app, inCard, account }: { app: App; inCard?: boolean; acco
 
       <CurPick curs={app.selCurs} value={form.cur} onPick={(c) => app.setAccForm({ ...form, cur: c })} />
 
+      {/* Savings are counted in what you have, and shown apart from it. */}
+      <div className="count-row">
+        <span className="toggle-label">Savings account</span>
+        <button
+          type="button"
+          className="toggle"
+          role="switch"
+          aria-checked={form.savings}
+          aria-label="Savings account"
+          onClick={() => app.setAccForm({ ...form, savings: !form.savings })}
+          style={{
+            background: form.savings ? ACCENT : 'rgba(20,22,31,.14)',
+            justifyContent: form.savings ? 'flex-end' : 'flex-start',
+          }}
+        >
+          <span />
+        </button>
+      </div>
+
       <FormError message={app.errField === 'accname' ? app.formError : ''} />
       <div className="form-actions">
         <button type="button" className="editor-cancel" onClick={() => app.setAccForm(null)}>
@@ -132,7 +151,10 @@ export function Balance({ app }: { app: App }) {
                   onClick={() => app.openAccForm(a)}
                 >
                   <span className="plan-name">{a.name}</span>
-                  <span className="plan-date">{a.cur} · tap to change</span>
+                  <span className="plan-date">
+                    {a.cur}
+                    {a.savings ? ' · savings' : ''} · tap to change
+                  </span>
                 </button>
                 <div className="bal-line-amt" style={{ borderColor: border(app, 'bal' + a.id) }}>
                   <span className="bal-line-cur">{a.cur}</span>

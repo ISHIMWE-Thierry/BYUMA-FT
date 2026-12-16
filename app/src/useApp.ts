@@ -24,6 +24,7 @@ import {
   plansTake,
   recentCats,
   safetyTake,
+  owed,
   shortDate,
   streaks,
   totalBalance,
@@ -187,6 +188,14 @@ export interface AccForm {
   name: string
   kind: Method
   cur: string
+  savings: boolean
+}
+
+/** Money being lent: to whom, how much, from which account. */
+export interface LoanForm {
+  person: string
+  amt: string
+  accountId: string
 }
 
 export interface PhaseForm {
@@ -320,6 +329,9 @@ export function useApp() {
 
   // accounts and phases
   const [accForm, setAccForm] = useState<AccForm | null>(null)
+  // Lending, and paying back: closed while null.
+  const [loanForm, setLoanForm] = useState<LoanForm | null>(null)
+  const [repay, setRepay] = useState<{ loanId: string; amt: string } | null>(null)
   const [phaseForm, setPhaseForm] = useState<PhaseForm | null>(null)
   const [viewPhase, setViewPhase] = useState<string | null>(null)
   // The expense being added into a phase, under that phase's card.
@@ -731,6 +743,8 @@ export function useApp() {
       setNewPhase(null)
       setPhaseForm(null)
       setPhaseRec(null)
+      setLoanForm(null)
+      setRepay(null)
     },
     [resetForms],
   )
@@ -1684,8 +1698,8 @@ export function useApp() {
       setAccForm((cur) => {
         if (a && cur && cur.id === a.id) return null
         return a
-          ? { id: a.id, name: a.name, kind: a.kind, cur: a.cur }
-          : { id: null, name: '', kind: 'bank' as Method, cur: mainCur }
+          ? { id: a.id, name: a.name, kind: a.kind, cur: a.cur, savings: !!a.savings }
+          : { id: null, name: '', kind: 'bank' as Method, cur: mainCur, savings: false }
       })
       clearErr()
     },
@@ -1708,7 +1722,10 @@ export function useApp() {
         const id = newId()
         return {
           ...d,
-          accounts: [...d.accounts, { id, name, kind: accForm.kind, cur }],
+          accounts: [
+            ...d.accounts,
+            { id, name, kind: accForm.kind, cur, ...(accForm.savings ? { savings: true } : {}) },
+          ],
           balances: { ...d.balances, [id]: { [cur]: 0 } },
         }
       }
@@ -1719,7 +1736,9 @@ export function useApp() {
       return {
         ...d,
         accounts: d.accounts.map((a) =>
-          a.id === accForm.id ? { ...a, name, kind: accForm.kind, cur } : a,
+          a.id === accForm.id
+            ? { id: a.id, name, kind: accForm.kind, cur, ...(accForm.savings ? { savings: true } : {}) }
+            : a,
         ),
         balances: { ...d.balances, [accForm.id]: { [cur]: amount } },
       }
@@ -1754,6 +1773,94 @@ export function useApp() {
       })
     },
     [data.accounts.length, data.balances, showToast],
+  )
+
+  /* ---------------- money lent ---------------- */
+
+  const openLoanForm = useCallback(() => {
+    setLoanForm((cur) =>
+      cur ? null : { person: '', amt: '', accountId: accounts[0]?.id ?? '' },
+    )
+    setRepay(null)
+    clearErr()
+  }, [accounts, clearErr])
+
+  /** Lend: it leaves the account now, and is not an expense. */
+  const saveLoan = useCallback(() => {
+    if (!loanForm) return
+    const person = loanForm.person.trim()
+    if (!person) return fail('lperson', 'Who did you lend it to?')
+    const v = toNumber(loanForm.amt)
+    if (v <= 0) return fail('lamt', 'Give it an amount.')
+    const acc = accounts.find((a) => a.id === loanForm.accountId)
+    if (!acc) return fail('lacc', 'Pick the account it came from.')
+    setData((d) => ({
+      ...d,
+      loans: [
+        { id: newId(), person, amt: v, accountId: acc.id, cur: acc.cur, at: Date.now(), repayments: [] },
+        ...d.loans,
+      ],
+    }))
+    setLoanForm(null)
+    clearErr()
+    showToast('Lent ' + fmtIn(v, acc.cur) + ' to ' + person + ', from ' + acc.name + '.', 'ok')
+  }, [loanForm, accounts, fail, clearErr, showToast, fmtIn])
+
+  const openRepay = useCallback(
+    (loanId: string) => {
+      setRepay((cur) => (cur && cur.loanId === loanId ? null : { loanId, amt: '' }))
+      setLoanForm(null)
+      clearErr()
+    },
+    [clearErr],
+  )
+
+  /** Paid back, in part or in full: it returns to the account it left. */
+  const saveRepay = useCallback(() => {
+    if (!repay) return
+    const loan = data.loans.find((l) => l.id === repay.loanId)
+    if (!loan) return setRepay(null)
+    const left = owed(loan)
+    const v = repay.amt === '' ? left : toNumber(repay.amt)
+    if (v <= 0) return fail('rpamt', 'Give it an amount.')
+    if (v > left + 0.005) return fail('rpamt', 'Only ' + fmtIn(left, loan.cur) + ' is still owed.')
+    setData((d) => ({
+      ...d,
+      loans: d.loans.map((l) =>
+        l.id === loan.id
+          ? { ...l, repayments: [...l.repayments, { id: newId(), amt: v, at: Date.now() }] }
+          : l,
+      ),
+    }))
+    setRepay(null)
+    clearErr()
+    showToast(
+      v >= left - 0.005
+        ? loan.person + ' has paid it all back.'
+        : fmtIn(v, loan.cur) + ' back from ' + loan.person + '.',
+      'ok',
+    )
+  }, [repay, data.loans, fail, clearErr, showToast, fmtIn])
+
+  /** A loan entered by mistake: gone, as if never lent. */
+  const askDeleteLoan = useCallback(
+    (loanId: string) => {
+      const loan = data.loans.find((l) => l.id === loanId)
+      if (!loan) return
+      setConfirm({
+        title: 'Remove the loan to ' + loan.person + '?',
+        body: 'For a loan entered by mistake: it is as if it had never been lent.',
+        cta: 'Remove',
+        danger: true,
+        yes: () => {
+          tomb.current.add(loan.id)
+          setData((d) => ({ ...d, loans: d.loans.filter((l) => l.id !== loan.id) }))
+          setRepay(null)
+          showToast('Loan removed.', 'ok')
+        },
+      })
+    },
+    [data.loans, showToast],
   )
 
   /* ---------------- phases ---------------- */
@@ -2119,6 +2226,8 @@ export function useApp() {
     incomeRec,
     streak,
     accForm,
+    loanForm,
+    repay,
     phaseForm,
     viewPhase,
     phaseRec,
@@ -2143,6 +2252,8 @@ export function useApp() {
     setPlanForm,
     setIncomeForm,
     setAccForm,
+    setLoanForm,
+    setRepay,
     setPhaseForm,
     setPhaseRec,
     setHistPeriod,
@@ -2172,6 +2283,11 @@ export function useApp() {
     goPlans,
     openAccForm,
     saveAcc,
+    openLoanForm,
+    saveLoan,
+    openRepay,
+    saveRepay,
+    askDeleteLoan,
     askRemoveAcc,
     goPhases,
     openPhase,

@@ -135,10 +135,19 @@ side by side (tap one to read it above), and, last, your phases. A phase
 kept out of the totals is left out of every figure but still drawn in the
 day-by-day strip.
 
-**Finances** is the fourth tab: Spendable and how it is made, with the
-doors to Update balance and Plans. It will grow its own sections —
-accounts, money lent, plans, safety net — in the next step of the
-redesign.
+**Finances** is the fourth tab, read top to bottom as a sum:
+
+1. **Accounts & savings** — what each account holds, in its own currency;
+   a savings account (switched on in the account's form) is listed after
+   the others. Under them, what was spent and what came in since you last
+   entered the balances, and the **Total balances**.
+2. **Money lent** — **＋ Lend money**: to whom, how much, from which
+   account. It leaves that account and the total at once, and is never
+   counted as spending. Tap a loan when it is paid back, in part or all
+   (leave the amount empty for all of it); it returns to the same account.
+3. **Plans** — what is set aside for each, P1 to P3.
+4. **Safety net** — what you keep back, and the 70% held of it.
+5. **Spendable** — Total balances, less the plans and the safety net.
 
 **Your balance.** On **Finances → Update balance**, type what each
 account actually holds. From then on every expense you record comes off

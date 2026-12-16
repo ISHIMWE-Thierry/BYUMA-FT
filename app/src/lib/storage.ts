@@ -3,6 +3,7 @@ import type {
   Checkup,
   Expense,
   Income,
+  Loan,
   Method,
   Phase,
   Plan,
@@ -133,6 +134,7 @@ export function freshData(): UserData {
     manualRates: [],
     ratesFetchedAt: null,
     accounts: standardAccounts('RWF'),
+    loans: [],
     phases: [],
     balances: { cash: { RWF: 0 }, bank: { RWF: 0 } },
     balancesAt: 0,
@@ -208,6 +210,7 @@ function asAccounts(v: unknown): RawAccount[] {
       name: typeof a.name === 'string' && a.name.trim() ? a.name.trim() : 'Account',
       kind: isMethod(a.kind) ? a.kind : 'cash',
       ...(typeof a.cur === 'string' && a.cur.trim() ? { cur: a.cur.trim() } : {}),
+      ...(a.savings ? { savings: true } : {}),
     }))
 }
 
@@ -223,6 +226,30 @@ function asPhases(v: unknown): Phase[] {
       ...(p.offBooks ? { offBooks: true } : {}),
     }))
     .filter((p) => p.name && p.from)
+}
+
+function asLoans(v: unknown): Loan[] {
+  if (!Array.isArray(v)) return []
+  return v
+    .filter((l): l is Loan => !!l && typeof l === 'object')
+    .map((l) => ({
+      id: typeof l.id === 'string' && l.id ? l.id : newId(),
+      person: typeof l.person === 'string' ? l.person : '',
+      amt: typeof l.amt === 'number' && l.amt > 0 ? l.amt : 0,
+      accountId: typeof l.accountId === 'string' ? l.accountId : '',
+      cur: typeof l.cur === 'string' ? l.cur : 'RWF',
+      at: typeof l.at === 'number' ? l.at : 0,
+      repayments: Array.isArray(l.repayments)
+        ? l.repayments
+            .filter((r) => !!r && typeof r.amt === 'number' && r.amt > 0)
+            .map((r) => ({
+              id: typeof r.id === 'string' && r.id ? r.id : newId(),
+              amt: r.amt,
+              at: typeof r.at === 'number' ? r.at : 0,
+            }))
+        : [],
+    }))
+    .filter((l) => l.amt > 0 && l.person)
 }
 
 function asCheckups(v: unknown): Checkup[] {
@@ -391,7 +418,7 @@ export function normalise(
     const curs = inIt.map(([c]) => c).sort((x, y) => pref(x) - pref(y))
     const cur = a.cur ?? curs[0] ?? mainCur
     const amount = held[a.id]?.[cur]
-    accounts.push({ id: a.id, name: a.name, kind: a.kind, cur })
+    accounts.push({ id: a.id, name: a.name, kind: a.kind, cur, ...(a.savings ? { savings: true } : {}) })
     balances[a.id] = { [cur]: typeof amount === 'number' ? amount : 0 }
     for (const [c, n] of inIt) {
       if (c === cur) continue
@@ -419,6 +446,7 @@ export function normalise(
     manualRates: Array.isArray(raw.manualRates) ? raw.manualRates : [],
     ratesFetchedAt: typeof raw.ratesFetchedAt === 'number' ? raw.ratesFetchedAt : null,
     accounts,
+    loans: asLoans(raw.loans),
     phases: asPhases(raw.phases),
     balances,
     balancesAt,

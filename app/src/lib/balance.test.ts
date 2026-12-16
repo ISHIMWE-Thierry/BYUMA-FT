@@ -4,6 +4,9 @@ import {
   countedIncome,
   p1Shortfall,
   runningBalance,
+  accountNow,
+  owed,
+  spentSince,
   spendableNow,
   totalBalance,
   type BalanceSource,
@@ -166,5 +169,45 @@ describe('the whole picture', () => {
     const got = { ...inc, receivedAt: later(1) }
     expect(countedIncome(BASE_RATES, [got], 'RWF')).toBe(0)
     expect(runningBalance(src(100_000, { incomes: [got] }), 'RWF')).toBe(400_000)
+  })
+})
+
+describe('money lent', () => {
+  const lend = (over: Partial<import('../types').Loan> = {}) => ({
+    id: 'l1',
+    person: 'Eric',
+    amt: 20_000,
+    accountId: 'cash',
+    cur: 'RWF',
+    at: later(1),
+    repayments: [],
+    ...over,
+  })
+
+  it('leaves the account it was lent from, and the total, but is not spending', () => {
+    const s = { ...src(840_000), loans: [lend()] }
+    expect(runningBalance(s, 'RWF')).toBe(820_000)
+    expect(accountNow(s, { id: 'cash', name: 'Cash', kind: 'cash', cur: 'RWF' })).toBe(820_000)
+    expect(spentSince(s, 'RWF')).toBe(0)
+  })
+
+  it('comes back as it is repaid', () => {
+    const s = { ...src(840_000), loans: [lend({ repayments: [{ id: 'r', amt: 5_000, at: later(2) }] })] }
+    expect(runningBalance(s, 'RWF')).toBe(825_000)
+    expect(owed(s.loans[0])).toBe(15_000)
+  })
+
+  it('is already in a balance entered after it was lent', () => {
+    const s = { ...src(840_000), loans: [lend({ at: later(-5) })] }
+    expect(runningBalance(s, 'RWF')).toBe(840_000)
+  })
+
+  it('a repayment after the balance was entered still comes back', () => {
+    const s = {
+      ...src(840_000),
+      loans: [lend({ at: later(-5), repayments: [{ id: 'r', amt: 20_000, at: later(3) }] })],
+    }
+    expect(runningBalance(s, 'RWF')).toBe(860_000)
+    expect(owed(s.loans[0])).toBe(0)
   })
 })
