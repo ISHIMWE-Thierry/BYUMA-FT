@@ -99,19 +99,33 @@ bottom — a small line shows the day that version was published.
 
 ## 2. How the money works
 
-**Recording.** Type the amount, tap how you paid — **Cash**, **Bank** or
-**MoMo** — tap what it was for, and it is recorded. Those three are the
-only ways of paying. If you never use one, **Profile → Ways of paying**
-takes it off the recorder with the eye; nothing already recorded changes.
-While you type, the tab bar steps out of the way so the keyboard never
-covers the three buttons.
+**Recording.** Home is the recorder. Type the amount, tap how you paid —
+**Cash**, **Bank** or **MoMo** — tap what it was for, and it is recorded.
+Those three are the only ways of paying. If you never use one, **Profile →
+Ways of paying** takes it off the recorder with the eye; nothing already
+recorded changes. While you type, the tab bar steps out of the way so the
+keyboard never covers the buttons.
 
-**Spent this month**, on the home screen, is this month's total split by
-how it was paid. Tap the card to show or cover the figure.
+**Categories** sit under the description, the most recently used first.
+**＋ New** names a new one right there: type it, record, and it is a chip
+from then on — Record stays in view above the keyboard while you type.
+**Profile → Categories** is where one is renamed (every expense filed
+under it follows) or removed.
 
-**Categories** live under **Profile → Categories**: add one, remove one,
-or tap a name to rename it — every expense filed under it follows the
-new name.
+**Money in.** Under Record, **Record income** opens a small form: the
+amount and where it came from. It joins the balance at once and shows in
+Recent in green. It is kept with the incomes on the Plans screen, where it
+can be undone.
+
+**Recent** shows the last four things recorded, money out and money in,
+with **See all** for History. Totals live on Analytics.
+
+**The streak.** Above the amount, the days in a row with something
+recorded, and your best run. A day with nothing yet does not end it until
+the day is over, and a missed day is never pointed out — it is just a new
+start.
+
+**Profile** opens from your initial at the top right of Home.
 
 **Your balance is a check-up, not a running sum.** Every so often — every
 week, say — go to **Analytics → Update balance** and type what each place

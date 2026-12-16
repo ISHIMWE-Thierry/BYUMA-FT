@@ -66,7 +66,7 @@ const proxy = process.env.HTTPS_PROXY
   : undefined
 
 const browser = await chromium.launch({
-  executablePath: process.env.CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome',
+  executablePath: process.env.CHROME || process.env.CHROMIUM_PATH || undefined,
   proxy,
   // An intercepting proxy and Chromium's HTTP/2 do not get on: one request
   // in three dies with ERR_TOO_MANY_RETRIES. Plain HTTP/1.1 always arrives.

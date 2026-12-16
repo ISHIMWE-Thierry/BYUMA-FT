@@ -30,7 +30,7 @@ await fetch(
 )
 
 const browser = await chromium.launch({
-  executablePath: '/opt/pw-browsers/chromium-1194/chrome-linux/chrome',
+  executablePath: process.env.CHROMIUM_PATH || undefined,
 })
 
 /** A fresh browser context is a fresh phone: no storage, no session. */
@@ -68,13 +68,23 @@ async function record(page, amount, method, note) {
   await page.waitForTimeout(200)
 }
 
-/** The total sits behind a tap. Open it only if it is currently covered. */
+/**
+ * Spent this month, as Analytics shows it. Home is the recorder and carries
+ * no totals, so this steps over to Analytics, reads, and comes back.
+ */
 async function reveal(page) {
-  if ((await page.locator('.spent-figure').count()) === 0) {
-    await page.click('.spent-card')
-    await page.waitForSelector('.spent-figure')
-  }
-  return (await page.textContent('.spent-figure')).trim()
+  await page.click('.tab >> text="Analytics"')
+  await page.waitForSelector('.card-month .figure-42', { timeout: 15000 })
+  const v = (await page.textContent('.card-month .figure-42')).trim()
+  await page.click('.tab >> text="Home"')
+  await page.waitForSelector('.amount-display', { timeout: 15000 })
+  return v
+}
+
+/** Profile opens from the avatar at the top right of Home. */
+async function openProfile(page) {
+  await page.click('.tab >> text="Home"')
+  await page.click('button[aria-label="Profile"]')
 }
 
 /**
@@ -136,7 +146,7 @@ await bob.page.click('text=Use email instead')
 await bob.page.fill('input[placeholder="Email"]', 'thierry@example.com')
 await bob.page.fill('input[placeholder="Password"]', 'ubuzima2026')
 await bob.page.click('.btn-primary >> text=Sign in')
-await bob.page.waitForSelector('.spent-card', { timeout: 15000 })
+await bob.page.waitForSelector('.amount-display', { timeout: 15000 })
 const spent = await reveal(bob.page)
 check('the expenses followed the account', spent.includes('14,900'), spent.trim())
 
@@ -144,7 +154,7 @@ console.log('\n3. An expense made on the second phone reaches the first')
 await record(bob.page, '600', 'Cash')
 await bob.page.waitForTimeout(2000)
 await alice.page.reload({ waitUntil: 'domcontentloaded' })
-await alice.page.waitForSelector('.spent-card', { timeout: 15000 })
+await alice.page.waitForSelector('.amount-display', { timeout: 15000 })
 const back = await until(() => reveal(alice.page), (v) => v.includes('15,500'))
 check('the first phone sees it after a reload', back.includes('15,500'), back.trim())
 
@@ -321,7 +331,7 @@ await bob.page.waitForSelector('.amount-display', { timeout: 10000 })
 await bob.page.waitForTimeout(300)
 check(
   'a phase left out of totals is not in Spent this month',
-  (await bob.page.locator('.spent-card').count()) === 0,
+  (await reveal(bob.page)) === 'RWF 0',
 )
 // The day strip draws everything, so today's bar still carries the 22,100.
 await bob.page.click('.tab >> text="Analytics"')
@@ -349,8 +359,21 @@ await bob.page.waitForSelector('text=Where the money went', { timeout: 10000 })
 const withIncome = (await bob.page.textContent('.card-balance')).replace(/\s+/g, ' ')
 check('received income is in the balance', /944,300/.test(withIncome), withIncome.slice(0, 60))
 
+// Money in, recorded straight from Home: in Recent, and in the balance.
+await bob.page.click('.tab >> text="Home"')
+await bob.page.click('text=Record income')
+await bob.page.fill('input[aria-label="Income amount"]', '10000')
+await bob.page.fill('input[aria-label="Where it came from"]', 'Client')
+await bob.page.click('.income-card .editor-save')
+await bob.page.waitForSelector('.recent-row >> text=Client', { timeout: 5000 })
+check('income recorded on Home shows in Recent', true)
+await bob.page.click('.tab >> text="Analytics"')
+await bob.page.waitForSelector('text=Where the money went', { timeout: 10000 })
+const withRecorded = (await bob.page.textContent('.card-balance')).replace(/\s+/g, ' ')
+check('and it is in the balance', /954,300/.test(withRecorded), withRecorded.slice(0, 60))
+
 // A category renamed: the chip changes, and the expenses under it follow.
-await bob.page.click('.tab >> text="Account"')
+await openProfile(bob.page)
 await bob.page.waitForSelector('.row-btn >> text=Categories', { timeout: 10000 })
 await bob.page.click('.row-btn >> text=Categories')
 await bob.page.waitForSelector('button[aria-label="Rename Groceries"]', { timeout: 10000 })
@@ -359,6 +382,9 @@ await bob.page.fill('.cat-edit input', 'Food shop')
 await bob.page.click('.cat-edit .add-btn')
 await bob.page.waitForSelector('button[aria-label="Rename Food shop"]', { timeout: 5000 })
 check('a category can be renamed', (await bob.page.locator('button[aria-label="Rename Groceries"]').count()) === 0)
+// Back to Profile, and back again to Home, where the tab bar is.
+await bob.page.click('button[aria-label="Back"]')
+await bob.page.waitForSelector('text=Ways of paying', { timeout: 10000 })
 await bob.page.click('button[aria-label="Back"]')
 await bob.page.click('.tab >> text="History"')
 await bob.page.waitForSelector('.tl-row', { timeout: 10000 })
@@ -369,10 +395,10 @@ check(
 )
 
 // A way of paying kept off the recorder.
-await bob.page.click('.tab >> text="Account"')
+await openProfile(bob.page)
 await bob.page.waitForSelector('text=Ways of paying', { timeout: 10000 })
 await bob.page.click('button[aria-label="Hide MoMo"]')
-await bob.page.click('.tab >> text="Home"')
+await bob.page.click('button[aria-label="Back"]')
 await bob.page.waitForSelector('.amount-display')
 check('a hidden way of paying leaves the recorder', (await bob.page.locator('.method-btn >> text=MoMo').count()) === 0)
 check('the others stay', (await bob.page.locator('.method-btn').count()) === 2)
@@ -404,7 +430,7 @@ const carolUid = await until(
 await carol.ctx.setOffline(true)
 const t0 = Date.now()
 await carol.page.reload({ waitUntil: 'domcontentloaded' })
-await carol.page.waitForSelector('.spent-card', { timeout: 15000 })
+await carol.page.waitForSelector('.amount-display', { timeout: 15000 })
 const offlineMs = Date.now() - t0
 const offlineFigure = await reveal(carol.page)
 check(
@@ -450,7 +476,7 @@ check(
 const carolSees = await until(() => reveal(carol.page), (v) => v.includes('1,777'))
 check('and this phone shows both', carolSees.includes('1,777'), carolSees)
 await dave.page.reload({ waitUntil: 'domcontentloaded' })
-await dave.page.waitForSelector('.spent-card', { timeout: 15000 })
+await dave.page.waitForSelector('.amount-display', { timeout: 15000 })
 const daveSees = await until(() => reveal(dave.page), (v) => v.includes('1,777'))
 check('and so does the other one', daveSees.includes('1,777'), daveSees)
 
@@ -461,7 +487,7 @@ await dave.page.evaluate(() => {
   localStorage.removeItem('byuma.snapshot.data.v1')
 })
 await dave.page.reload({ waitUntil: 'domcontentloaded' })
-await dave.page.waitForSelector('.spent-card', { timeout: 20000 })
+await dave.page.waitForSelector('.amount-display', { timeout: 20000 })
 const upgraded = await until(() => reveal(dave.page), (v) => v.includes('1,777'))
 check('a phone on the last version opens on its own data after the update', upgraded.includes('1,777'), upgraded)
 const kept = await until(
@@ -472,7 +498,7 @@ const kept = await until(
 check('and keeps a copy for the next opening', kept)
 
 // Signing out takes the phone's copy with it.
-await carol.page.click('.tab >> text="Account"')
+await openProfile(carol.page)
 await carol.page.click('text=Sign out')
 await carol.page.click('.sheet-go')
 await carol.page.waitForSelector('text=Welcome back.', { timeout: 15000 })

@@ -36,7 +36,7 @@ await fetch(
 )
 
 const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM_PATH || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome',
+  executablePath: process.env.CHROMIUM_PATH || undefined,
 })
 const ctx = await browser.newContext({
   viewport: { width: 360, height: 800 },
@@ -106,7 +106,7 @@ for (let run = 0; run < RUNS; run++) {
   const ms = Date.now() - t0
   times.push(ms)
   // The data must be the person's own, not an empty stand-in.
-  await page.waitForSelector('.spent-card', { timeout: 60000 })
+  await page.waitForSelector('.recent-row', { timeout: 60000 })
   if (run === 0) firstRequests = requests.slice()
   console.log(`  open ${run + 1}: recorder on screen after ${ms} ms`)
   await page.close()

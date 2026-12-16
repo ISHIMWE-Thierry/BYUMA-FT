@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { ConfirmState, ToastState } from '../types'
 import {
-  AccountIcon,
   AddIcon,
   ChartIcon,
   ChevronLeft,
@@ -94,6 +93,7 @@ export function TopBar({
   onBack,
   onProfile,
   white,
+  avatar,
 }: {
   title: ReactNode
   showBack: boolean
@@ -102,6 +102,8 @@ export function TopBar({
   onBack: () => void
   onProfile: () => void
   white: boolean
+  /** The person's initial: Profile's door, top right of Home. */
+  avatar?: string
 }) {
   return (
     <div className="topbar" style={{ background: white ? '#fff' : 'transparent' }}>
@@ -113,6 +115,17 @@ export function TopBar({
         )}
         <span className="topbar-title">{title}</span>
       </span>
+      {avatar !== undefined && (
+        <button
+          type="button"
+          className="topbar-avatar"
+          onClick={onProfile}
+          aria-label="Profile"
+          style={{ background: ACCENT }}
+        >
+          {avatar}
+        </button>
+      )}
       {showProfile && (
         <button
           type="button"
@@ -198,7 +211,8 @@ export function HideEye({ hidden, onToggle }: { hidden: boolean; onToggle: () =>
 }
 
 /**
- * The four places worth reaching in one tap. A floating pill rather than a
+ * The places worth reaching in one tap. Profile is not one of them: it is
+ * the avatar at the top right of Home. A floating pill rather than a
  * bar stuck to the bottom edge, so the canvas keeps showing through and the
  * screen still reads as the design's single sheet of paper.
  *
@@ -212,7 +226,6 @@ const TABS: { id: Tab; label: string; Icon: (p: { on?: boolean }) => ReactNode }
   { id: 'home', label: 'Home', Icon: AddIcon },
   { id: 'history', label: 'History', Icon: HistoryIcon },
   { id: 'stats', label: 'Analytics', Icon: ChartIcon },
-  { id: 'profile', label: 'Account', Icon: AccountIcon },
 ]
 
 export function TabBar({

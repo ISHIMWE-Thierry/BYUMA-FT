@@ -73,9 +73,10 @@ export default function App() {
   const bare: string[] = ['signup', 'signin', 'lock', 'error', 'tour']
   const chrome = !bare.includes(screen)
 
-  // The four destinations reachable from the tab bar. Everything else is
-  // something you stepped into, and keeps the back chevron instead.
-  const TABS: Tab[] = ['home', 'history', 'stats', 'profile']
+  // The destinations reachable from the tab bar. Everything else —
+  // Profile included, which opens from the avatar on Home — is something
+  // you stepped into, and keeps the back chevron instead.
+  const TABS: Tab[] = ['home', 'history', 'stats']
   const onTab = (TABS as string[]).includes(screen)
 
   return (
@@ -86,13 +87,16 @@ export default function App() {
             <TopBar
               title={TITLES[screen] ?? ''}
               showBack={!onTab}
-              /* Account is a tab now, so the top-right shortcut to it would
-                 just be the same destination twice on the same screen. */
               showProfile={false}
               profileActive={false}
               onBack={app.goBack}
-              onProfile={() => app.go('profile')}
+              onProfile={() => app.go('profile', 'home')}
               white={screen === 'home'}
+              avatar={
+                screen === 'home'
+                  ? (app.user?.name || 'You').trim().charAt(0).toUpperCase() || '?'
+                  : undefined
+              }
             />
           )}
 

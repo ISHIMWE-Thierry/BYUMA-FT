@@ -251,3 +251,24 @@ export const GoogleIcon = () => (
     <path fill="#EB4335" d="M24 10.2c4.1 0 6.9 1.8 8.5 3.3l6.2-6C34.9 4 29.9 2 24 2 15.4 2 7.9 7 4.5 14.1l7 5.4c1.8-5.2 6.7-9.3 12.5-9.3z"/>
   </svg>
 )
+
+/** The daily recording streak. */
+export const FlameIcon = () => (
+  <svg
+    width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+    strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"
+  >
+    <path d="M10 17.5c3.1 0 5.5-2.2 5.5-5.3 0-3.6-3.2-5.4-4-9.7-2.3 1.4-3.6 3.7-3.3 6.3-.9-.6-1.5-1.6-1.6-2.7C5 7.6 4.5 9.5 4.5 12.2c0 3.1 2.4 5.3 5.5 5.3z" />
+    <path d="M10 17.5c-1.4 0-2.4-1-2.4-2.4 0-1.6 1.4-2.3 2.4-3.9 1 1.6 2.4 2.3 2.4 3.9 0 1.4-1 2.4-2.4 2.4z" />
+  </svg>
+)
+
+/** Money coming in. */
+export const InIcon = () => (
+  <svg
+    width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+    strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"
+  >
+    <path d="M10 3.5v10M5.5 9.5 10 14l4.5-4.5M4 16.5h12" />
+  </svg>
+)
