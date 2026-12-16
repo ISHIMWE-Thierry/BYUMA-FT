@@ -356,8 +356,9 @@ export function useApp() {
   const mainCur = selCurs.includes(data.mainCur) ? data.mainCur : selCurs[0]
   const activeCur = selCurs.includes(balCur) ? balCur : mainCur
 
-  const fmt = useCallback((n: number) => fmtMoney(n, mainCur), [mainCur])
-  const fmtIn = useCallback((n: number, code: string) => fmtMoney(n, code), [])
+  const cents = data.settings.cents
+  const fmt = useCallback((n: number) => fmtMoney(n, mainCur, cents), [mainCur, cents])
+  const fmtIn = useCallback((n: number, code: string) => fmtMoney(n, code, cents), [cents])
 
   const accounts = data.accounts.length ? data.accounts : freshData().accounts
   /** The ways of paying the recorder offers: cash, bank and MoMo, less any kept off. */

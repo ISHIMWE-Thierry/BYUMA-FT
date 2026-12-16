@@ -19,7 +19,7 @@ export function Profile({ app }: { app: App }) {
   ]
 
   const phoneOn = !!user?.passkeyId
-  const { round, remind, hiddenMethods } = data.settings
+  const { cents, remind, hiddenMethods } = data.settings
 
   return (
     <div className="page">
@@ -155,17 +155,22 @@ export function Profile({ app }: { app: App }) {
           </button>
         </div>
         <div className="toggle-row">
-          <div className="toggle-label">Round amounts</div>
+          <div>
+            <div className="toggle-label">Show cents</div>
+            <div className="toggle-hint">
+              {cents ? 'USD 12.50, not USD 13.' : 'Amounts are shown in whole units.'}
+            </div>
+          </div>
           <button
             type="button"
             className="toggle"
             role="switch"
-            aria-checked={round}
-            aria-label="Round amounts"
-            onClick={() => app.setSetting('round')}
+            aria-checked={cents}
+            aria-label="Show cents"
+            onClick={() => app.setSetting('cents')}
             style={{
-              background: round ? ACCENT : 'rgba(20,22,31,.14)',
-              justifyContent: round ? 'flex-end' : 'flex-start',
+              background: cents ? ACCENT : 'rgba(20,22,31,.14)',
+              justifyContent: cents ? 'flex-end' : 'flex-start',
             }}
           >
             <span />
