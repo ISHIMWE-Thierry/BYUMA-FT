@@ -2282,6 +2282,13 @@ export function useApp() {
   // currency's money, plans and income are converted at the current rates
   // and added up, then expressed in whichever currency is being viewed.
   const balance = totalBalance(data.rates, data, selCurs, activeCur)
+  /** Every account, the ones switched out of the total too: savings and all. */
+  const balanceAll = totalBalance(
+    data.rates,
+    { ...data, accounts: data.accounts.map((a) => ({ ...a, excluded: false })) },
+    selCurs,
+    activeCur,
+  )
   /** The expenses that count: everything outside a phase kept off the books. */
   const counted = useMemo(() => countedItems(data.items, data.phases), [data.items, data.phases])
   /** Plans and incomes due today or within two days. */
@@ -2323,6 +2330,7 @@ export function useApp() {
     mainCur,
     activeCur,
     balance,
+    balanceAll,
     plansOff,
     safetyOff,
     incomeIn,

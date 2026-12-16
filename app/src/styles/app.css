@@ -4047,33 +4047,3 @@
   flex: none;
   color: var(--muted);
 }
-
-/* How Ready to use adds up: the sum, under the Add button. */
-.fp-sum {
-  padding: 4px 16px;
-}
-
-.fp-sum-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 11px 0;
-  font: 400 13.5px/1.2 var(--font-text);
-  color: var(--ink-2);
-}
-
-.fp-sum-row + .fp-sum-row {
-  border-top: 1px solid var(--divider);
-}
-
-.fp-sum-row > span:last-child {
-  font-weight: 500;
-  color: var(--ink);
-  text-align: right;
-}
-
-.fp-sum-total {
-  border-top: 1px solid var(--hairline) !important;
-  font-weight: 600;
-  color: var(--ink);
-}
