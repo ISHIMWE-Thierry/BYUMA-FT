@@ -16,7 +16,7 @@ import type {
   UserData,
 } from './types'
 import { clean, fmt as fmtMoney, toNumber } from './lib/money'
-import { BASE_CURS, estRate, fetchRates, withRate } from './lib/rates'
+import { BASE_CURS, convert, estRate, fetchRates, withRate } from './lib/rates'
 import {
   countedIncome,
   countedItems,
@@ -1751,14 +1751,26 @@ export function useApp() {
     if (clash) return fail('accname', 'You already have one with that name.')
     const curs = accForm.curs.filter((c) => selCurs.includes(c))
     if (!curs.length) return fail('acccur', 'Pick at least one currency.')
-    // A currency taken off an account must not take money with it.
+    // A currency taken off an account never takes its money with it. One
+    // swapped for another (RWF for USD) moves the amount across as it is:
+    // the account was in the wrong currency, and the field is right there
+    // to correct. Otherwise the money is converted into the first currency.
     const was = accForm.id ? data.accounts.find((a) => a.id === accForm.id) : undefined
-    const dropped = (was?.curs ?? []).filter(
-      (c) => !curs.includes(c) && (data.balances[was!.id]?.[c] ?? 0) !== 0,
-    )
-    if (dropped.length) {
-      return fail('acccur', 'Set ' + name + ' ' + dropped[0] + ' to zero first, then take it off.')
+    const before = was?.curs ?? []
+    const removed = before.filter((c) => !curs.includes(c))
+    const added = curs.filter((c) => !before.includes(c))
+    const swap = removed.length === 1 && added.length === 1
+    const shift = (held: Record<string, number>) => {
+      const out: Record<string, number> = Object.fromEntries(curs.map((c) => [c, held[c] ?? 0]))
+      for (const c of removed) {
+        const n = held[c] ?? 0
+        if (!n) continue
+        if (swap) out[added[0]] += n
+        else out[curs[0]] = Math.round((out[curs[0]] + convert(data.rates, n, c, curs[0])) * 100) / 100
+      }
+      return out
     }
+    const moved = removed.some((c) => (data.balances[accForm.id ?? '']?.[c] ?? 0) !== 0 || Number(fBal[accForm.id + '|' + c]))
     const flags = {
       ...(accForm.savings ? { savings: true } : {}),
       ...(!accForm.counted ? { excluded: true } : {}),
@@ -1766,38 +1778,60 @@ export function useApp() {
 
     setData((d) => {
       const id = accForm.id ?? newId()
-      const held = d.balances[id] ?? {}
       const next: Account = { id, name, kind: accForm.kind, curs, ...flags }
       return {
         ...d,
         accounts: accForm.id
           ? d.accounts.map((a) => (a.id === id ? next : a))
           : [...d.accounts, next],
-        balances: {
-          ...d.balances,
-          [id]: Object.fromEntries(curs.map((c) => [c, held[c] ?? 0])),
-        },
+        balances: { ...d.balances, [id]: shift(d.balances[id] ?? {}) },
       }
     })
+    // The fields on Update balance follow, keeping whatever was typed.
+    if (was) {
+      setFBal((f) => {
+        const typed = Object.fromEntries(before.map((c) => [c, Number(f[was.id + '|' + c]) || 0]))
+        const now = shift(typed)
+        const out = { ...f }
+        for (const c of before) delete out[was.id + '|' + c]
+        for (const c of curs) {
+          const key = was.id + '|' + c
+          out[key] = removed.length ? (now[c] ? String(now[c]) : '') : (f[key] ?? '')
+        }
+        return out
+      })
+    }
     setAccForm(null)
-    showToast(accForm.id ? 'Account updated.' : name + ' added.', 'ok')
-  }, [accForm, data.accounts, selCurs, mainCur, fail, showToast])
+    clearErr()
+    showToast(
+      moved
+        ? name + ' holds ' + curs.join(' and ') + ' now. Check the amount.'
+        : accForm.id
+          ? 'Account updated.'
+          : name + ' added.',
+      'ok',
+    )
+  }, [accForm, data.accounts, data.balances, data.rates, fBal, selCurs, fail, clearErr, showToast])
 
   /**
-   * Removing an account is refused while money still sits in it — dropping
-   * that silently would make the balance lie.
+   * Removing an account. Money still in it goes with it — the confirm says
+   * how much first. Refused only while a loan or debt runs through it, as
+   * its repayments would have nowhere to land.
    */
   const askRemoveAcc = useCallback(
     (a: Account) => {
-      if (data.accounts.length <= 1) return showToast('Keep at least one account.')
-      const held = Object.values(data.balances[a.id] ?? {}).some((v) => v !== 0)
-      if (held) return showToast('Move what is in ' + a.name + ' to zero first.')
+      if (data.accounts.length <= 1) return fail('accrm', 'Keep at least one account.')
       if (data.loans.some((l) => l.accountId === a.id && owed(l) > 0.005)) {
-        return showToast('Money lent from ' + a.name + ' is still owed.')
+        return fail('accrm', 'A loan or debt still runs through ' + a.name + '. Settle it first.')
       }
+      const held = Object.entries(data.balances[a.id] ?? {}).filter(([, v]) => v !== 0)
       setConfirm({
         title: 'Remove ' + a.name + '?',
-        body: 'It holds nothing.',
+        body: held.length
+          ? 'It holds ' +
+            held.map(([c, v]) => fmtIn(v, c)).join(' and ') +
+            (a.excluded ? '.' : '. That comes out of your total balance.')
+          : 'It holds nothing.',
         cta: 'Remove',
         danger: true,
         yes: () => {
@@ -1806,12 +1840,16 @@ export function useApp() {
             delete balances[a.id]
             return { ...d, accounts: d.accounts.filter((x) => x.id !== a.id), balances }
           })
+          setFBal((f) =>
+            Object.fromEntries(Object.entries(f).filter(([k]) => !k.startsWith(a.id + '|'))),
+          )
           setAccForm(null)
+          clearErr()
           showToast(a.name + ' removed.', 'ok')
         },
       })
     },
-    [data.accounts.length, data.balances, data.loans, showToast],
+    [data.accounts.length, data.balances, data.loans, fail, clearErr, fmtIn, showToast],
   )
 
   /* ---------------- money lent ---------------- */

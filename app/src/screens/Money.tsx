@@ -121,7 +121,7 @@ function AccFormBox({ app, inCard, account }: { app: App; inCard?: boolean; acco
         onToggle={() => app.setAccForm({ ...form, counted: !form.counted })}
       />
 
-      <FormError message={['accname', 'acccur'].includes(app.errField) ? app.formError : ''} />
+      <FormError message={['accname', 'acccur', 'accrm'].includes(app.errField) ? app.formError : ''} />
       <div className="form-actions">
         <button type="button" className="editor-cancel" onClick={() => app.setAccForm(null)}>
           Cancel
