@@ -233,7 +233,8 @@ for (const device of DEVICES) {
   await page.waitForSelector('text=What you have', { timeout: 8000 })
 
   // 3.3 Plans — a P1 plan and a safety net that trigger the violet warning
-  await page.click('.card-footer-btn >> text=Plans')
+  // The Plans screen sits behind the safety-net line now.
+  await page.click('.fp-safety button')
   await page.waitForSelector('.sum-card')
   await page.click('text=＋ Add a plan')
   await page.fill('input[placeholder="What is it? Rent, school fees…"]', 'Rent')
@@ -258,18 +259,34 @@ for (const device of DEVICES) {
   await page.click('.plan-row >> text=Rent')
   await page.waitForSelector('.mini-form-card')
   await shoot(page, device, '3.3-plan-edit')
-  await page.click('.mini-form-card >> text=Cancel')
+  await page.click('.plan-row >> text=Rent')  // tapping the row again folds it
 
   await page.click('button[aria-label="Back"]')
   await page.waitForSelector('text=What you have', { timeout: 8000 })
   await page.waitForTimeout(300)
   await shoot(page, device, '3.5-finances-with-plans')
-  // Lending, from Finances
-  await page.click('text=＋ Lend money')
+  // The one Add button: the choice, then a form per kind.
+  await page.click('.fp-add')
+  await shoot(page, device, '3.6-add-choice')
+  await page.click('.fp-kind >> text="Plan"')
+  await page.fill('input[aria-label="Plan name"]', 'School fees')
+  await shoot(page, device, '3.6-add-plan')
+  await page.click('.fp-add-box >> text=Cancel')
+  await page.click('.fp-add')
+  await page.click('.fp-kind >> text="Money lent"')
   await page.fill('input[aria-label="Lent to"]', 'Eric')
   await page.fill('input[aria-label="Amount lent"]', '20000')
   await shoot(page, device, '3.6-lend-form')
   await page.click('.fp-form .editor-save')
+  await page.waitForSelector('button[aria-label="Loan to Eric"]')
+  await page.click('.fp-add')
+  await page.click('.fp-kind >> text="Debt"')
+  await page.fill('input[aria-label="Owed to"]', 'Mugisha')
+  await page.fill('input[aria-label="Amount owed"]', '30000')
+  await page.click('button[aria-label="Add it to the balance"]')
+  await shoot(page, device, '3.6-debt-form')
+  await page.click('.fp-form >> text=Add debt')
+  await page.waitForSelector('button[aria-label="Debt to Mugisha"]')
   await page.waitForTimeout(300)
   await page.evaluate(() => document.querySelector('.scroll').scrollTo(0, 99999))
   await page.waitForTimeout(250)

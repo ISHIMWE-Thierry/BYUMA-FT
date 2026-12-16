@@ -165,21 +165,38 @@ function counts(src: BalanceSource, id: string): boolean {
   return !src.accounts?.find((a) => a.id === id)?.excluded
 }
 
-/** Money lent since the balance was entered, less what came back since. */
+/**
+ * What loans and debts took out of the accounts since the balance was
+ * entered. Lending takes out and a repayment brings back; borrowing brings
+ * in and paying it back takes out. One recorded as `before` already sits in
+ * the entered balance, so only its repayments move money.
+ */
 function lentSince(src: BalanceSource, match: (l: Loan) => boolean): number {
   const since = src.balancesAt
   let net = 0
   for (const l of src.loans ?? []) {
     if (!match(l)) continue
-    if (l.at > since) net += l.amt
-    for (const r of l.repayments) if (r.at > since) net -= r.amt
+    const sign = l.owe ? -1 : 1
+    if (l.at > since && !l.before) net += sign * l.amt
+    for (const r of l.repayments) if (r.at > since) net -= sign * r.amt
   }
   return net
 }
 
-/** What is still owed on a loan. */
+/** What is still owed on a loan or a debt. */
 export function owed(l: Loan): number {
   return Math.max(0, l.amt - l.repayments.reduce((s, r) => s + r.amt, 0))
+}
+
+/** Everything you still owe, in `display`: kept off spendable. */
+export function debtsTake(
+  rates: Record<string, number>,
+  loans: Loan[],
+  display: string,
+): number {
+  return loans
+    .filter((l) => l.owe)
+    .reduce((s, l) => s + convert(rates, owed(l), l.cur, display), 0)
 }
 
 /**

@@ -17,7 +17,7 @@ const KINDS: { k: Method; label: string }[] = [
 ]
 
 /** A switch row, as the forms use them. */
-function Switch({ label, hint, on, onToggle }: { label: string; hint?: string; on: boolean; onToggle: () => void }) {
+export function Switch({ label, hint, on, onToggle }: { label: string; hint?: string; on: boolean; onToggle: () => void }) {
   return (
     <div className="count-row">
       <span>
@@ -415,7 +415,7 @@ const byWhen = (a: Income, b: Income) =>
   (a.date || '￿').localeCompare(b.date || '￿')
 
 /** The plan form. Drops in under the row being edited, or under the add link. */
-function PlanFormBox({ app, inCard }: { app: App; inCard?: boolean }) {
+export function PlanFormBox({ app, inCard }: { app: App; inCard?: boolean }) {
   const pf = app.planForm
   if (!pf) return null
   return (
@@ -424,6 +424,7 @@ function PlanFormBox({ app, inCard }: { app: App; inCard?: boolean }) {
         className="field"
         type="text"
         placeholder="What is it? Rent, school fees…"
+        aria-label="Plan name"
         value={pf.name}
         onChange={(e) => {
           app.setPlanForm({ ...pf, name: e.target.value })
@@ -466,9 +467,24 @@ function PlanFormBox({ app, inCard }: { app: App; inCard?: boolean }) {
       <DateRow value={pf.date} onChange={(v) => app.setPlanForm({ ...pf, date: v })} />
       <FormError message={['pname', 'pamt'].includes(app.errField) ? app.formError : ''} />
       <div className="form-actions">
-        <button type="button" className="editor-cancel" onClick={() => app.setPlanForm(null)}>
-          Cancel
-        </button>
+        {/* Editing one: the other button removes it; tapping its row folds the form. */}
+        {pf.id ? (
+          <button
+            type="button"
+            className="editor-cancel"
+            style={{ color: DANGER }}
+            onClick={() => {
+              const p = app.data.plans.find((x) => x.id === pf.id)
+              if (p) app.askDeletePlan(p)
+            }}
+          >
+            Remove
+          </button>
+        ) : (
+          <button type="button" className="editor-cancel" onClick={() => app.setPlanForm(null)}>
+            Cancel
+          </button>
+        )}
         <button
           type="button"
           className="editor-save"
@@ -483,7 +499,7 @@ function PlanFormBox({ app, inCard }: { app: App; inCard?: boolean }) {
 }
 
 /** The income form, same shape, plus the count-it-in switch. */
-function IncomeFormBox({ app, inCard }: { app: App; inCard?: boolean }) {
+export function IncomeFormBox({ app, inCard }: { app: App; inCard?: boolean }) {
   const inf = app.incomeForm
   if (!inf) return null
   return (
@@ -492,6 +508,7 @@ function IncomeFormBox({ app, inCard }: { app: App; inCard?: boolean }) {
         className="field"
         type="text"
         placeholder="Where from? Salary, a client…"
+        aria-label="Income from"
         value={inf.name}
         onChange={(e) => {
           app.setIncomeForm({ ...inf, name: e.target.value })
@@ -537,9 +554,23 @@ function IncomeFormBox({ app, inCard }: { app: App; inCard?: boolean }) {
 
       <FormError message={['iname', 'iamt'].includes(app.errField) ? app.formError : ''} />
       <div className="form-actions">
-        <button type="button" className="editor-cancel" onClick={() => app.setIncomeForm(null)}>
-          Cancel
-        </button>
+        {inf.id ? (
+          <button
+            type="button"
+            className="editor-cancel"
+            style={{ color: DANGER }}
+            onClick={() => {
+              const i = app.data.incomes.find((x) => x.id === inf.id)
+              if (i) app.askDeleteIncome(i)
+            }}
+          >
+            Remove
+          </button>
+        ) : (
+          <button type="button" className="editor-cancel" onClick={() => app.setIncomeForm(null)}>
+            Cancel
+          </button>
+        )}
         <button
           type="button"
           className="editor-save"

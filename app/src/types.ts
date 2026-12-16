@@ -29,20 +29,31 @@ export interface Repayment {
 }
 
 /**
- * Money lent to someone. It leaves the account it was lent from and comes
- * back to it as it is repaid. Never an expense: it is still yours.
+ * Money lent to someone, or — with `owe` — money borrowed from someone.
+ *
+ * Lent money leaves its account and comes back to it as it is repaid; it
+ * is never an expense, it is still yours. A debt is the mirror: the money
+ * came into the account, it goes out again as it is paid back, and what is
+ * still owed is kept off spendable.
  */
 export interface Loan {
   id: string
-  /** Who has it. */
+  /** Who has it, or who it is owed to. */
   person: string
   amt: number
-  /** The account it left, and so its currency. */
+  /** The account it moved through, and so where repayments land. */
   accountId: string
   cur: string
-  /** When it was lent. */
+  /** When it was recorded. */
   at: number
   repayments: Repayment[]
+  /** A debt: borrowed by you, owed back to `person`. */
+  owe?: boolean
+  /**
+   * It moved before the balance was last entered, so the balance already
+   * reflects it: only tracked. Repayments still move money.
+   */
+  before?: boolean
 }
 
 /**

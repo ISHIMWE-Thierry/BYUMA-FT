@@ -250,6 +250,8 @@ function asLoans(v: unknown): Loan[] {
               at: typeof r.at === 'number' ? r.at : 0,
             }))
         : [],
+      ...(l.owe === true ? { owe: true } : {}),
+      ...(l.before === true ? { before: true } : {}),
     }))
     .filter((l) => l.amt > 0 && l.person)
 }
