@@ -272,6 +272,30 @@ await bob.page.fill('.sel-name', 'Trip')
 await bob.page.click('.sel-save')
 await bob.page.waitForSelector('.phase-card', { timeout: 5000 })
 check('a phase can be started from History', /Trip/.test(await bob.page.textContent('.phase-card')))
+
+// A second phase with no end, while Trip runs, is refused; one drawn
+// around past days is fine, and History opens on it.
+const ymd = (daysAgo) => {
+  const d = new Date(Date.now() - daysAgo * 864e5)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+await bob.page.click('.phase-chip-add')
+await bob.page.fill('.sel-name', 'Semester')
+await bob.page.click('.sel-save')
+const refusal = (await bob.page.textContent('.new-phase .form-error')).replace(/\s+/g, ' ').trim()
+check('only one phase runs at a time', /End Trip first/.test(refusal), refusal)
+await bob.page.fill('input[aria-label="Phase start"]', ymd(60))
+await bob.page.fill('input[aria-label="Phase end"]', ymd(30))
+await bob.page.click('.sel-save')
+await bob.page.waitForSelector('.phase-card >> text=Semester', { timeout: 5000 })
+check('a past phase can be drawn by dates from History', true)
+// Picking it keeps the whole timeline: today's expenses are still there,
+// stepped back because they are outside it.
+const rowsShown = await bob.page.locator('.tl-row').count()
+const dimmed = await bob.page.locator('.tl-out-phase').count()
+check('a picked phase keeps the whole timeline in view', rowsShown >= 4 && dimmed > 0, `${rowsShown} rows, ${dimmed} days dimmed`)
+await bob.page.click('.phase-chip >> text=Trip')
+await bob.page.waitForSelector('.phase-card >> text=Trip', { timeout: 5000 })
 await bob.page.click('.tab >> text="Home"')
 await bob.page.waitForSelector('.amount-display')
 await record(bob.page, '5000', 'Bank')

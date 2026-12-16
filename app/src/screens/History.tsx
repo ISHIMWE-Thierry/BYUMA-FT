@@ -1,24 +1,32 @@
+import { useEffect, useRef } from 'react'
 import type { App } from '../useApp'
 import { today } from '../useApp'
-import type { Expense } from '../types'
-import { amountIn, byDay, periods, phaseDays, shortDate, sumIn, type Period } from '../lib/calc'
-import { groupTyped, sanitizeAmount } from '../lib/money'
+import type { Expense, Phase } from '../types'
 import {
-  BinIcon,
-  ChevronRight,
-  CrossIcon,
-  MICON,
-  PlusIcon,
-} from '../components/icons'
+  amountIn,
+  byDay,
+  inPhase,
+  monthIndex,
+  monthLabel,
+  phaseDays,
+  phaseItems,
+  shortDate,
+  sortPhases,
+  sumIn,
+} from '../lib/calc'
+import { groupTyped, sanitizeAmount } from '../lib/money'
+import { BinIcon, ChevronRight, CrossIcon, MICON, PlusIcon } from '../components/icons'
 import { ACCENT, ChipScroller, DANGER, FormError, LINE, pick } from '../components/ui'
 import { PhaseRecordBox } from './Phases'
 
 /**
- * Everything recorded, newest first, cut into periods: a phase takes the
- * expenses recorded while it ran, and the months take the rest. The strip
- * along the top picks one period to read; a phase being read shows what it
- * spans and holds, and can be ended from there. "Start a phase" opens a
- * one-line form, and from then on new expenses fall into it.
+ * Everything recorded, newest first, by month and then by day.
+ *
+ * Phases are optional, and live in the strip along the top: ＋ makes one —
+ * from today, or around days already lived — and tapping one pins its
+ * summary over the timeline. The timeline itself never shrinks to the
+ * phase: the phase's days are marked and the rest dimmed, so it is always
+ * clear where the phase sits among everything else.
  *
  * Tapping a row opens the editor beneath it - amount, note, details, how it
  * was paid and the day it happened. The cross deletes, and always asks first.
@@ -27,13 +35,26 @@ export function History({ app }: { app: App }) {
   const { data, mainCur } = app
   const items = data.items
   const rates = data.rates
-  const all = periods(items, data.phases)
-  const current = all.find((p) => p.key === app.histPeriod) ?? null
-  const running = data.phases.find((p) => !p.to) ?? null
-  const listed = current ? current.items : items
-  const groups = byDay(listed)
+  const phases = sortPhases(data.phases)
+  const current = phases.find((p) => p.id === app.histPeriod) ?? null
+  const groups = byDay(items)
 
-  if (items.length === 0) {
+  // Days into months, so a long history keeps its bearings.
+  const months: { index: number; days: typeof groups }[] = []
+  for (const g of groups) {
+    const index = monthIndex(g.items[0].at)
+    const last = months[months.length - 1]
+    if (last && last.index === index) last.days.push(g)
+    else months.push({ index, days: [g] })
+  }
+
+  // Picking a phase brings its newest day into view, under the summary.
+  const firstIn = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (current) firstIn.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }, [current?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (items.length === 0 && phases.length === 0 && !app.phaseForm) {
     return (
       <div className="page">
         <div className="empty">
@@ -57,118 +78,176 @@ export function History({ app }: { app: App }) {
     )
   }
 
+  let marked = false
+
   return (
     <div className="page">
+      {/* ---------------- phases ---------------- */}
       <ChipScroller className="phase-strip">
         <button
           type="button"
-          className="phase-chip"
-          style={pick(!current, '#fff', '#4b4f5e')}
-          onClick={() => app.setHistPeriod(null)}
+          className={phases.length ? 'phase-chip-add phase-chip-round' : 'phase-chip-add'}
+          aria-label="New phase"
+          aria-expanded={!!app.phaseForm && app.phaseForm.id === null}
+          onClick={() => (app.phaseForm ? app.setPhaseForm(null) : app.openPhaseForm())}
         >
-          All
+          {phases.length ? '＋' : '＋ New phase — a trip, a semester'}
         </button>
-        {all.map((p) => (
+        {phases.map((p) => (
           <button
-            key={p.key}
+            key={p.id}
             type="button"
             className="phase-chip"
-            style={pick(current?.key === p.key, '#fff', '#4b4f5e')}
-            onClick={() => app.setHistPeriod(current?.key === p.key ? null : p.key)}
+            aria-pressed={current?.id === p.id}
+            style={pick(current?.id === p.id, '#fff', '#4b4f5e')}
+            onClick={() => app.setHistPeriod(current?.id === p.id ? null : p.id)}
           >
-            {p.phase && !p.phase.to && <span className="phase-live" />}
-            {p.label}
+            {!p.to && <span className="phase-live" />}
+            {p.name}
           </button>
         ))}
-        {!running && app.newPhase === null && (
-          <button
-            type="button"
-            className="phase-chip phase-chip-add"
-            onClick={() => app.setNewPhase('')}
-          >
-            ＋ Start a phase
-          </button>
-        )}
       </ChipScroller>
 
-      {/* Naming the phase that starts today. */}
-      {app.newPhase !== null && (
-        <>
-          <div className="sel-bar">
-            <input
-              className="sel-name"
-              type="text"
-              placeholder="Name it — Rwanda, Back home…"
-              autoFocus
-              value={app.newPhase}
-              onChange={(e) => {
-                app.setNewPhase(e.target.value)
-                app.clearErr()
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') app.startPhase()
-              }}
-              style={{ borderColor: app.errField === 'newphase' ? DANGER : LINE }}
-            />
-            <button type="button" className="sel-cancel" onClick={() => app.setNewPhase(null)}>
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="sel-save"
-              style={{ background: ACCENT }}
-              onClick={app.startPhase}
-            >
-              Start
-            </button>
-          </div>
-          <FormError message={app.errField === 'newphase' ? app.formError : ''} />
-        </>
-      )}
+      {app.phaseForm && app.phaseForm.id === null && <NewPhase app={app} />}
 
-      {current?.phase ? (
-        <PhaseCard app={app} period={current} />
-      ) : (
-        <div className="hist-head">
-          <span className="label-sm">{current ? current.label : 'All expenses'}</span>
-          <span className="hist-count">
-            {listed.length === 1 ? '1 expense' : listed.length + ' expenses'}
-          </span>
-        </div>
-      )}
+      {current && <PhaseCard app={app} phase={current} />}
 
-      <div className="timeline timeline-top">
-        {groups.map((g) => (
-          <div className="tl-group" key={g.off}>
-            <span className="tl-rule" />
-            <span
-              className="tl-dot"
-              style={{ background: g.off === 0 ? ACCENT : 'rgba(20,22,31,.22)' }}
-            />
-            <div className="tl-head">
-              <span className="tl-day">{g.label}</span>
-              <span className="tl-sum">{app.fmt(sumIn(rates, g.items, mainCur))}</span>
+      {/* ---------------- the whole timeline ---------------- */}
+      {months.map((m) => {
+        const all = m.days.flatMap((g) => g.items)
+        return (
+          <section className="tl-month" key={m.index}>
+            <div className="tl-month-head">
+              <span className="label-sm">{monthLabel(m.index)}</span>
+              <span className="tl-month-sum">{app.fmt(sumIn(rates, all, mainCur))}</span>
             </div>
-            <div className="tl-card">
-              {g.items.map((item, ix) => (
-                <Row key={item.id} app={app} item={item} first={ix === 0} />
-              ))}
+            <div className="timeline">
+              {m.days.map((g) => {
+                const inside = !!current && inPhase(current, g.items[0].at)
+                const first = inside && !marked
+                if (first) marked = true
+                return (
+                  <div
+                    className={
+                      'tl-group' + (current ? (inside ? ' tl-in-phase' : ' tl-out-phase') : '')
+                    }
+                    key={g.off}
+                    ref={first ? (el) => void (firstIn.current = el) : undefined}
+                  >
+                    <span className="tl-rule" />
+                    <span
+                      className="tl-dot"
+                      style={{
+                        background: inside || (!current && g.off === 0) ? ACCENT : 'rgba(20,22,31,.22)',
+                      }}
+                    />
+                    <div className="tl-head">
+                      <span className="tl-day">
+                        {g.label}
+                        {inside && <span className="tl-phase-tag">{current!.name}</span>}
+                      </span>
+                      <span className="tl-sum">{app.fmt(sumIn(rates, g.items, mainCur))}</span>
+                    </div>
+                    <div className="tl-card">
+                      {g.items.map((item, ix) => (
+                        <Row key={item.id} app={app} item={item} first={ix === 0} />
+                      ))}
+                    </div>
+                  </div>
+                )
+              })}
             </div>
-          </div>
-        ))}
+          </section>
+        )
+      })}
+
+      {current && !marked && (
+        <div className="helper">Nothing recorded in {current.name} yet.</div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * A new phase: a name, the day it starts — today unless told otherwise —
+ * and, for one already over, the day it ended.
+ */
+function NewPhase({ app }: { app: App }) {
+  const form = app.phaseForm!
+  const err = (f: string) => (app.errField === f ? DANGER : LINE)
+  return (
+    <div className="new-phase">
+      <input
+        className="sel-name"
+        type="text"
+        placeholder="Name it — a trip, a semester…"
+        autoFocus
+        value={form.name}
+        onChange={(e) => {
+          app.setPhaseForm({ ...form, name: e.target.value })
+          app.clearErr()
+        }}
+        style={{ borderColor: err('phname') }}
+      />
+      <div className="new-phase-dates">
+        <label className="new-phase-date" style={{ borderColor: err('phfrom') }}>
+          <span>Starts</span>
+          <input
+            type="date"
+            aria-label="Phase start"
+            max={today()}
+            value={form.from}
+            onChange={(e) => {
+              app.setPhaseForm({ ...form, from: e.target.value })
+              app.clearErr()
+            }}
+          />
+        </label>
+        <label className="new-phase-date" style={{ borderColor: err('phto') }}>
+          <span>Ends</span>
+          <input
+            type="date"
+            aria-label="Phase end"
+            value={form.to}
+            onChange={(e) => {
+              app.setPhaseForm({ ...form, to: e.target.value })
+              app.clearErr()
+            }}
+          />
+        </label>
+      </div>
+      <div className="helper" style={{ marginTop: 8 }}>
+        No end yet? It runs until you end it, and what you record falls into it.
+      </div>
+      <FormError
+        message={['phname', 'phfrom', 'phto'].includes(app.errField) ? app.formError : ''}
+      />
+      <div className="form-actions">
+        <button type="button" className="editor-cancel" onClick={() => app.setPhaseForm(null)}>
+          Cancel
+        </button>
+        <button
+          type="button"
+          className="editor-save sel-save"
+          style={{ background: ACCENT, borderColor: LINE }}
+          onClick={app.savePhase}
+        >
+          {form.from === today() && !form.to ? 'Start it' : 'Add phase'}
+        </button>
       </div>
     </div>
   )
 }
 
-/** The phase being read: what it spans, what it holds, and its doors. */
-function PhaseCard({ app, period }: { app: App; period: Period }) {
+/** The phase being read, pinned over the timeline: what it spans and holds. */
+function PhaseCard({ app, phase: ph }: { app: App; phase: Phase }) {
   const { data, mainCur } = app
-  const ph = period.phase!
-  const spent = sumIn(data.rates, period.items, mainCur)
+  const items = phaseItems(data.items, ph)
+  const spent = sumIn(data.rates, items, mainCur)
   const days = phaseDays(ph)
+  const adding = app.phaseRec?.phaseId === ph.id
   return (
-    <div className="phase-card">
+    <div className={adding ? 'phase-card' : 'phase-card phase-card-pinned'}>
       <div className="phase-card-top">
         <span className="phase-card-name">
           {ph.name}
@@ -178,18 +257,26 @@ function PhaseCard({ app, period }: { app: App; period: Period }) {
           {shortDate(ph.from)} — {ph.to ? shortDate(ph.to) : 'now'} · {days}{' '}
           {days === 1 ? 'day' : 'days'}
         </span>
+        <button
+          type="button"
+          className="x-btn phase-card-close"
+          aria-label={'Close ' + ph.name}
+          onClick={() => app.setHistPeriod(null)}
+        >
+          <CrossIcon />
+        </button>
       </div>
       <div className="phase-card-figures">
         <span className="phase-card-sum">{app.fmt(spent)}</span>
         <span className="phase-card-count">
-          {period.items.length === 1 ? '1 expense' : period.items.length + ' expenses'}
+          {items.length === 1 ? '1 expense' : items.length + ' expenses'}
         </span>
       </div>
       <div className="phase-card-actions">
         <button
           type="button"
           className="phase-card-btn"
-          aria-pressed={app.phaseRec?.phaseId === ph.id}
+          aria-pressed={adding}
           onClick={() => app.openPhaseRec(ph)}
         >
           ＋ Add

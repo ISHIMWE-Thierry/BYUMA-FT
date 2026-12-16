@@ -3642,3 +3642,148 @@
 .recent {
   margin-top: 22px;
 }
+
+/* ==================================================================
+   History, redesigned: phases strip, new phase, pinned summary, months
+================================================================== */
+
+/* ＋ leads the strip, always there. On its own it says what a phase is. */
+.phase-chip-add {
+  flex: none;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px dashed rgba(20, 22, 31, 0.22);
+  border-radius: 11px;
+  background: none;
+  color: var(--ink-2);
+  font: 500 13px/1 var(--font-text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.phase-chip-round {
+  width: 34px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 16px;
+}
+
+.new-phase {
+  margin-bottom: 18px;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(20, 22, 31, 0.05);
+}
+
+.new-phase .sel-name {
+  width: 100%;
+  height: 44px;
+}
+
+.new-phase-dates {
+  display: flex;
+  gap: 8px;
+  margin-top: 9px;
+}
+
+.new-phase-date {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: var(--sunken);
+}
+
+.new-phase-date span {
+  font: 400 11.5px/1 var(--font-text);
+  color: var(--muted);
+}
+
+.new-phase-date input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: none;
+  outline: none;
+  font: 400 14px/1.2 var(--font-text);
+  color: var(--ink);
+}
+
+/* The summary stays at the top while the whole timeline scrolls under it.
+   While an expense is being added into it, it lets go, so the form is
+   never trapped at the top of a small screen. */
+.phase-card {
+  margin-bottom: 18px;
+}
+
+.phase-card-pinned {
+  position: sticky;
+  top: 8px;
+  z-index: 3;
+  box-shadow: 0 6px 20px rgba(20, 22, 31, 0.1);
+}
+
+.phase-card-top {
+  align-items: center;
+}
+
+.phase-card-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.phase-card-close {
+  margin-right: -6px;
+}
+
+/* Months: a label and their total, with the days under them. */
+.tl-month + .tl-month {
+  margin-top: 8px;
+}
+
+.tl-month-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 6px 0 14px;
+}
+
+.tl-month-sum {
+  font: 500 12.5px/1 var(--font-text);
+  color: var(--muted);
+}
+
+.tl-month .timeline {
+  margin-top: 0;
+}
+
+/* With a phase picked: its days marked, the rest stepped back. */
+.tl-in-phase {
+  scroll-margin-top: 190px;
+}
+
+.tl-out-phase {
+  opacity: 0.45;
+}
+
+.tl-phase-tag {
+  margin-left: 8px;
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: rgba(59, 69, 201, 0.1);
+  color: var(--accent, #3b45c9);
+  font: 500 11px/1 var(--font-text);
+}
+
+/* The Save of the new-phase form is a full button, like every form's. */
+.new-phase .sel-save {
+  flex: 1;
+  height: 44px;
+  padding: 0;
+  font-size: 14px;
+}

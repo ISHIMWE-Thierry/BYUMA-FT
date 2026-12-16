@@ -730,6 +730,8 @@ export function useApp() {
       setPlanForm(null)
       setIncomeForm(null)
       setNewPhase(null)
+      setPhaseForm(null)
+      setPhaseRec(null)
     },
     [resetForms],
   )
@@ -1815,6 +1817,12 @@ export function useApp() {
     if (phaseForm.to && phaseForm.to < phaseForm.from) {
       return fail('phto', 'It cannot end before it started.')
     }
+    // Only one phase runs at a time: a second open-ended one would leave
+    // it unclear which one today's expenses belong to.
+    const other = data.phases.find((x) => !x.to && x.id !== phaseForm.id)
+    if (!phaseForm.to && other) {
+      return fail('phto', 'End ' + other.name + ' first, or give this one an end date.')
+    }
     const was = phaseForm.id ? data.phases.find((x) => x.id === phaseForm.id) : undefined
     const saved: Phase = {
       id: phaseForm.id ?? newId(),
@@ -1830,6 +1838,8 @@ export function useApp() {
         : [...d.phases, saved],
     }))
     setPhaseForm(null)
+    // A new one is selected, so History opens straight onto it.
+    if (!phaseForm.id) setHistPeriod(saved.id)
     showToast(phaseForm.id ? 'Phase updated.' : name + ' added.', 'ok')
   }, [phaseForm, data.phases, fail, showToast])
 
