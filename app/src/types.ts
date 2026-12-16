@@ -119,7 +119,10 @@ export interface Checkup {
 
 /** The three hide flags are independent: each figure keeps its own eye. */
 export interface Settings {
+  /** Never read; kept so older saves load. Replaced by `cents`. */
   round: boolean
+  /** Show amounts with their cents (USD 12.50) rather than whole units. */
+  cents: boolean
   hideBal: boolean
   hideMonth: boolean
   hideSpent: boolean

@@ -377,6 +377,17 @@ for (const device of DEVICES) {
   await page.click('button[aria-label="Hide MoMo"]')
   await page.waitForTimeout(300)
   await shoot(page, device, '6.6-profile-methods')
+  // Show cents: the switch takes, and the setting is kept.
+  await page.click('button[aria-label="Show cents"]')
+  await page.waitForTimeout(200)
+  if ((await page.getAttribute('button[aria-label="Show cents"]', 'aria-checked')) !== 'true') {
+    failures++
+    console.log('  ✗ Show cents does not switch on')
+  }
+  await page.evaluate(() => document.querySelector('.scroll').scrollTo(0, 99999))
+  await page.waitForTimeout(200)
+  await shoot(page, device, '6.7-profile-settings')
+  await page.evaluate(() => document.querySelector('.scroll').scrollTo(0, 0))
 
   // 5.1 Confirm sheet
   await page.click('text=Sign out')

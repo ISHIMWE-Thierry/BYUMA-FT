@@ -144,6 +144,7 @@ export function freshData(): UserData {
     safety: { amt: 0, cur: 'RWF' },
     settings: {
       round: false,
+      cents: false,
       hideBal: false,
       hideMonth: false,
       hideSpent: false,
@@ -341,6 +342,7 @@ export function normalise(
   const settings: Settings = {
     ...base.settings,
     round: !!rawSettings.round,
+    cents: !!rawSettings.cents,
     hideBal: !!rawSettings.hideBal,
     hideMonth: !!rawSettings.hideMonth,
     hideSpent: !!rawSettings.hideSpent,

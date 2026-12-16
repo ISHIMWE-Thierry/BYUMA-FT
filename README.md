@@ -124,7 +124,10 @@ recorded, and your best run. A day with nothing yet does not end it until
 the day is over, and a missed day is never pointed out — it is just a new
 start.
 
-**Profile** opens from your initial at the top right of Home.
+**Profile** opens from your initial at the top right of Home. It holds your
+account, categories and currencies, the ways of paying, the phone lock,
+reminders, **Show cents** (USD 12.50 rather than USD 13; whole units
+until you turn it on), and your data.
 
 **Analytics is about spending.** One month at a time — this one unless
 you step back with ‹ — with what went, what that is a day, and how it

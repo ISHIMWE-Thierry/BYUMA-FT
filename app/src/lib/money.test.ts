@@ -67,3 +67,13 @@ describe('input cleaning', () => {
     expect(toNumber('abc')).toBe(0)
   })
 })
+
+describe('cents', () => {
+  it('shows whole units unless cents are asked for', () => {
+    expect(fmt(12.5, 'USD')).toBe('USD 13')
+    expect(fmt(12.5, 'USD', true)).toBe('USD 12.50')
+    expect(fmt(1240, 'USD', true)).toBe('USD 1,240')
+    expect(fmt(-0.25, 'USD', true)).toBe('−USD 0.25')
+    expect(fmt(-0.25, 'USD')).toBe('USD 0')
+  })
+})
