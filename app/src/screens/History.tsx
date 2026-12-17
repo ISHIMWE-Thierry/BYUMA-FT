@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { App } from '../useApp'
 import { today } from '../useApp'
-import type { Expense, Phase } from '../types'
+import type { Expense, Income, Phase } from '../types'
 import { convert } from '../lib/rates'
 import { MINUS } from '../lib/money'
 import { INCOME } from './Home'
@@ -45,6 +45,8 @@ interface Move {
   amt: number
   sign: '+' | typeof MINUS | ''
   color?: string
+  /** Income received: it can be deleted here, or, if it was expected, sent back. */
+  inc?: Income
 }
 
 type Entry = { k: 'exp'; id: string; at: number; item: Expense } | Move
@@ -69,7 +71,7 @@ function moves(app: App): Move[] {
     out.push({
       k: 'move', id: 'in-' + i.id, at: i.receivedAt, icon: 'in',
       title: i.name, sub: i.recorded ? 'Income' : 'Expected income, received',
-      amt: to(i.amt, i.cur), sign: '+', color: INCOME,
+      amt: to(i.amt, i.cur), sign: '+', color: INCOME, inc: i,
     })
   }
 
@@ -410,12 +412,22 @@ function PhaseCard({ app, phase: ph }: { app: App; phase: Phase }) {
   )
 }
 
-/** Money that moved without being spent: shown as it happened, not edited here. */
+/**
+ * Money that moved without being spent, shown as it happened. Income can
+ * be deleted here; an expected income received by mistake can be sent back
+ * to Finances. Loans and balance updates are changed on Finances.
+ */
 function MoveRow({ app, move: mv }: { app: App; move: Move }) {
   const Icon = MOVE_ICON[mv.icon]
+  const inc = mv.inc
+  const back = !!inc && !inc.recorded
+  const [open, setOpen] = useState(false)
   return (
-    <div className="tl-item">
-      <div className="tl-row tl-row-static">
+    <div className={open ? 'tl-item is-open' : 'tl-item'}>
+      <div
+        className={back ? 'tl-row' : 'tl-row tl-row-static'}
+        onClick={back ? () => setOpen(!open) : undefined}
+      >
         <span
           className="tl-tile"
           style={{
@@ -432,8 +444,37 @@ function MoveRow({ app, move: mv }: { app: App; move: Move }) {
         <span className="tl-amount" style={{ color: mv.color }}>
           {(mv.sign ? mv.sign + ' ' : '') + app.fmt(mv.amt)}
         </span>
-        <span className="x-space" />
+        {inc ? (
+          <button
+            type="button"
+            className="x-btn"
+            aria-label={'Delete ' + inc.name}
+            onClick={(e) => {
+              e.stopPropagation()
+              app.askDeleteIncome(inc)
+            }}
+          >
+            <CrossIcon />
+          </button>
+        ) : (
+          <span className="x-space" />
+        )}
       </div>
+      {open && inc && (
+        <div className="editor editor-undo-box">
+          <button
+            type="button"
+            className="editor-undo"
+            onClick={() => {
+              setOpen(false)
+              app.receiveIncome(inc)
+            }}
+          >
+            Not received yet
+          </button>
+          <div className="helper">It goes back to expected income on Finances.</div>
+        </div>
+      )}
     </div>
   )
 }
@@ -525,6 +566,12 @@ function Row({ app, item }: { app: App; item: Expense }) {
                 </button>
               ))}
           </div>
+          {/* A paid plan can go back to being a plan. */}
+          {item.plan && (
+            <button type="button" className="editor-undo" onClick={() => app.unpayPlan(item)}>
+              Not paid — make it a plan again
+            </button>
+          )}
           <div className="editor-actions">
             <button
               type="button"

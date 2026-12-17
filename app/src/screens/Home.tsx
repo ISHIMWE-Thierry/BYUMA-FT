@@ -23,6 +23,10 @@ export const mixColour = (ix: number) => MIXCOL[ix % MIXCOL.length]
  * Home is the recorder. In order: the amount, how it was paid, what it was
  * for, Record. Under it, quieter, money coming in; then the last few things
  * recorded. Totals and balances live on Analytics and the balance screens.
+ *
+ * Record income swaps the recorder for the income form, in the same place
+ * at the top, with a slow, deliberate fade: the amount, where it came from
+ * and the two buttons all sit above the keyboard, so nothing needs a scroll.
  */
 export function Home({ app }: { app: App }) {
   const hidden = useRef<HTMLInputElement>(null)
@@ -32,7 +36,7 @@ export function Home({ app }: { app: App }) {
   const rates = data.rates
 
   // Which field has the keyboard, if any.
-  const [focus, setFocus] = useState<'amount' | 'note' | null>(null)
+  const [focus, setFocus] = useState<'amount' | 'note' | 'income' | null>(null)
   // Set by "＋ New": the description field is naming a new category.
   const [naming, setNaming] = useState(false)
   const leave = useRef<number | undefined>(undefined)
@@ -44,7 +48,7 @@ export function Home({ app }: { app: App }) {
   // Keyboard up: the tab bar steps aside and the band above the amount
   // folds. Letting go is held back a moment, so a tap on a chip or a way
   // of paying lands before anything moves under the finger.
-  const enter = (f: 'amount' | 'note') => {
+  const enter = (f: 'amount' | 'note' | 'income') => {
     window.clearTimeout(leave.current)
     setFocus(f)
     app.setTyping(true)
@@ -100,10 +104,45 @@ export function Home({ app }: { app: App }) {
 
   const folded = focus !== null || amt !== '' || app.note !== ''
 
+  // Switching between the recorder and the income form: the one arriving
+  // fades in, and the page goes back to the top where it sits.
+  const incomeMode = !!app.incomeRec
+  const was = useRef(incomeMode)
+  const switched = was.current !== incomeMode
+  useEffect(() => {
+    was.current = incomeMode
+  })
+  // The arriving class is held for the whole fade, through re-renders.
+  const [arrive, setArrive] = useState(false)
+  const arriveT = useRef<number | undefined>(undefined)
+  useEffect(() => {
+    if (!switched) return
+    document.querySelector('.scroll')?.scrollTo({ top: 0, behavior: 'smooth' })
+    setArrive(true)
+    window.clearTimeout(arriveT.current)
+    arriveT.current = window.setTimeout(() => setArrive(false), 650)
+  }, [switched])
+  useEffect(() => () => window.clearTimeout(arriveT.current), [])
+
+  if (incomeMode) {
+    return (
+      <div>
+        <IncomeRecorder app={app} enter={() => enter('income')} exit={exit} />
+        <div className="below">
+          <Recent app={app} rates={rates} />
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div>
       {/* ---------------- the recorder ---------------- */}
-      <div className={folded ? 'recorder recorder-typing' : 'recorder'}>
+      <div
+        className={
+          (folded ? 'recorder recorder-typing' : 'recorder') + (switched || arrive ? ' mode-in' : '')
+        }
+      >
         <div className="reach">
           <Streak app={app} />
         </div>
@@ -230,7 +269,19 @@ export function Home({ app }: { app: App }) {
 
       {/* ---------------- below the card ---------------- */}
       <div className="below">
-        <IncomeRecorder app={app} />
+        <button
+          type="button"
+          className="income-link"
+          onClick={() => {
+            app.clearErr()
+            app.setIncomeRec({ amt: '', name: '' })
+          }}
+        >
+          <span className="income-link-icon">
+            <InIcon />
+          </span>
+          Record income
+        </button>
         <Recent app={app} rates={rates} />
       </div>
     </div>
@@ -266,25 +317,31 @@ function Streak({ app }: { app: App }) {
   )
 }
 
-/** Money coming in: a quiet link that opens a small form in place. */
-function IncomeRecorder({ app }: { app: App }) {
-  const rec = app.incomeRec
-  if (!rec) {
-    return (
-      <button
-        type="button"
-        className="income-link"
-        onClick={() => {
-          app.clearErr()
-          app.setIncomeRec({ amt: '', name: '' })
-        }}
-      >
-        <span className="income-link-icon">
-          <InIcon />
-        </span>
-        Record income
-      </button>
-    )
+/**
+ * Money coming in, in the recorder's place: the amount first (the keyboard
+ * opens once the form has settled), then where it came from, then Cancel
+ * and Record right under them. Leaving fades it out before the recorder
+ * returns.
+ */
+function IncomeRecorder({
+  app,
+  enter,
+  exit,
+}: {
+  app: App
+  enter: () => void
+  exit: () => void
+}) {
+  const rec = app.incomeRec!
+  const amount = useRef<HTMLInputElement>(null)
+  const [leaving, setLeaving] = useState(false)
+  useEffect(() => {
+    const t = window.setTimeout(() => amount.current?.focus(), 480)
+    return () => window.clearTimeout(t)
+  }, [])
+  const cancel = () => {
+    setLeaving(true)
+    window.setTimeout(() => app.setIncomeRec(null), 300)
   }
   // Where money usually comes from, newest first.
   const names = [
@@ -297,21 +354,29 @@ function IncomeRecorder({ app }: { app: App }) {
   ].slice(0, 4)
   const v = Number(rec.amt) || 0
   return (
-    <div className="income-card">
-      <div className="label-sm">Money in</div>
+    <div className={'recorder recorder-income ' + (leaving ? 'mode-out' : 'mode-in')}>
+      <div className="income-title">
+        <span className="income-link-icon">
+          <InIcon />
+        </span>
+        Money in
+      </div>
       <div
-        className="money-row mt-9"
+        className="money-row"
         style={{ marginBottom: 0, borderColor: app.errField === 'incamt' ? DANGER : LINE }}
       >
         <span className="money-code">{app.mainCur}</span>
         <input
+          ref={amount}
           className="money-input"
           type="text"
           inputMode="decimal"
           aria-label="Income amount"
           placeholder="0"
-          autoFocus
+          enterKeyHint="next"
           value={rec.amt ? groupTyped(rec.amt) : ''}
+          onFocus={enter}
+          onBlur={exit}
           onChange={(e) => {
             app.setIncomeRec({ ...rec, amt: sanitizeAmount(e.target.value) })
             app.clearErr()
@@ -323,11 +388,17 @@ function IncomeRecorder({ app }: { app: App }) {
         type="text"
         placeholder="From — salary, a client, family…"
         aria-label="Where it came from"
+        enterKeyHint="done"
         value={rec.name}
+        onFocus={enter}
+        onBlur={exit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur()
+        }}
         onChange={(e) => app.setIncomeRec({ ...rec, name: e.target.value })}
       />
       {names.length > 0 && (
-        <div className="pick-row">
+        <div className="pick-row income-names">
           {names.map((n) => (
             <button
               key={n}
@@ -343,7 +414,7 @@ function IncomeRecorder({ app }: { app: App }) {
       )}
       <FormError message={app.errField === 'incamt' ? app.formError : ''} />
       <div className="form-actions">
-        <button type="button" className="editor-cancel" onClick={() => app.setIncomeRec(null)}>
+        <button type="button" className="editor-cancel" onClick={cancel}>
           Cancel
         </button>
         <button
@@ -408,7 +479,7 @@ function Recent({ app, rates }: { app: App; rates: Record<string, number> }) {
               key={r.id}
               type="button"
               className="tl-row recent-row"
-              onClick={() => (r.income ? app.goPlans() : app.go('history'))}
+              onClick={() => app.go('history')}
             >
               <span
                 className="tl-tile"

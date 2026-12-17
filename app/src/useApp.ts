@@ -390,11 +390,24 @@ export function useApp() {
 
   /* ---------------- helpers ---------------- */
 
-  const showToast = useCallback((text: string, kind: ToastState['kind'] = 'warn') => {
+  // A toast that can be taken back stays a little longer, long enough to
+  // reach the Undo beside it.
+  const showToast = useCallback(
+    (text: string, kind: ToastState['kind'] = 'warn', undo?: () => void) => {
+      window.clearTimeout(toastT.current)
+      setToast({ text, kind, undo })
+      toastT.current = window.setTimeout(() => setToast(null), undo ? 6000 : 2600)
+    },
+    [],
+  )
+
+  /** The toast's Undo: runs what it offered, once, and lets the toast go. */
+  const undoToast = useCallback(() => {
+    const undo = toast?.undo
     window.clearTimeout(toastT.current)
-    setToast({ text, kind })
-    toastT.current = window.setTimeout(() => setToast(null), 2600)
-  }, [])
+    setToast(null)
+    undo?.()
+  }, [toast])
 
   const freeze = useCallback((label: string, ms: number, done: () => void) => {
     setBusy(label)
@@ -1186,16 +1199,6 @@ export function useApp() {
 
   /* ---------------- plans, safety net, expected income ---------------- */
 
-  const goPlans = useCallback(() => {
-    setPlanForm(null)
-    setIncomeForm(null)
-    setSafetyForm(null)
-    setFSafety(data.safety.amt ? String(data.safety.amt) : '')
-    clearErr()
-    setScreen('plans')
-    setBack('position')
-  }, [data.safety.amt, clearErr])
-
   /**
    * Open the form empty for a new plan, or filled to edit one — dropped in
    * right under its own row. Tapping the row again folds it away.
@@ -1257,39 +1260,63 @@ export function useApp() {
   )
 
   /**
+   * Back from a paid plan to the plan it was: the expense goes and the plan
+   * returns, with its priority and date, as a new entry.
+   */
+  const unpayPlan = useCallback(
+    (item: Expense) => {
+      tomb.current.add(item.id)
+      const plan: Plan = {
+        id: newId(),
+        name: item.note || 'Plan',
+        amt: item.amount,
+        cur: item.cur,
+        prio: item.planPrio ?? 1,
+        date: item.planDate ?? '',
+      }
+      setData((d) => ({
+        ...d,
+        items: d.items.filter((x) => x.id !== item.id),
+        plans: [...d.plans, plan],
+      }))
+      setEditId(null)
+      showToast(plan.name + ' is a plan again.', 'ok')
+    },
+    [showToast],
+  )
+
+  /**
    * Paid: the plan becomes an expense, recorded now in its own currency. It
    * comes off the balance like any expense, stops being set aside, and
-   * shows in History with a Plan tag. Asked first, so a stray tap is safe.
+   * shows in History with a Plan tag. The toast offers Undo for a stray
+   * tap; later, "Not paid" on the expense in History does the same.
    */
-  const askPayPlan = useCallback(
+  const payPlan = useCallback(
     (p: Plan) => {
-      setConfirm({
-        title: 'Paid ' + p.name + '?',
-        body: fmtIn(p.amt, p.cur) + ' comes off your balance and goes into History.',
-        cta: 'Paid',
-        yes: () => {
-          const paid: Expense = {
-            id: newId(),
-            amount: p.amt,
-            method: methods.includes('cash') ? 'cash' : (methods[0] ?? 'cash'),
-            note: p.name,
-            cur: p.cur,
-            at: Date.now(),
-            plan: true,
-          }
-          tomb.current.add(p.id)
-          setData((d) => ({
-            ...d,
-            items: [paid, ...d.items],
-            plans: d.plans.filter((x) => x.id !== p.id),
-            cleared: false,
-          }))
-          setPlanForm(null)
-          showToast(p.name + ' paid: ' + fmtIn(p.amt, p.cur) + ' off the balance.', 'ok')
-        },
-      })
+      const paid: Expense = {
+        id: newId(),
+        amount: p.amt,
+        method: methods.includes('cash') ? 'cash' : (methods[0] ?? 'cash'),
+        note: p.name,
+        cur: p.cur,
+        at: Date.now(),
+        plan: true,
+        planPrio: p.prio,
+        ...(p.date ? { planDate: p.date } : {}),
+      }
+      tomb.current.add(p.id)
+      setData((d) => ({
+        ...d,
+        items: [paid, ...d.items],
+        plans: d.plans.filter((x) => x.id !== p.id),
+        cleared: false,
+      }))
+      setPlanForm(null)
+      showToast(p.name + ' paid: ' + fmtIn(p.amt, p.cur) + ' off the balance.', 'ok', () =>
+        unpayPlan(paid),
+      )
     },
-    [methods, fmtIn, showToast],
+    [methods, fmtIn, showToast, unpayPlan],
   )
 
   const openIncomeForm = useCallback(
@@ -1363,22 +1390,22 @@ export function useApp() {
   const receiveIncome = useCallback(
     (inc: Income) => {
       const now = Date.now()
-      setData((d) => ({
-        ...d,
-        incomes: d.incomes.map((i) =>
-          i.id === inc.id
-            ? inc.receivedAt
-              ? { ...i, receivedAt: undefined }
-              : { ...i, receivedAt: now }
-            : i,
-        ),
-      }))
-      showToast(
-        inc.receivedAt
-          ? inc.name + ' is expected again.'
-          : fmtIn(inc.amt, inc.cur) + ' from ' + inc.name + ' is in your balance.',
-        'ok',
-      )
+      const set = (at: number | undefined) =>
+        setData((d) => ({
+          ...d,
+          incomes: d.incomes.map((i) => (i.id === inc.id ? { ...i, receivedAt: at } : i)),
+        }))
+      setIncomeForm(null)
+      if (inc.receivedAt) {
+        set(undefined)
+        showToast(inc.name + ' is expected again.', 'ok')
+        return
+      }
+      set(now)
+      showToast(fmtIn(inc.amt, inc.cur) + ' from ' + inc.name + ' is in your balance.', 'ok', () => {
+        set(undefined)
+        showToast(inc.name + ' is expected again.', 'ok')
+      })
     },
     [showToast, fmtIn],
   )
@@ -2515,7 +2542,6 @@ export function useApp() {
     go,
     goBack,
     goBalance,
-    goPlans,
     openAccForm,
     saveAcc,
     openLoanForm,
@@ -2542,7 +2568,9 @@ export function useApp() {
     openPlanForm,
     savePlan,
     askDeletePlan,
-    askPayPlan,
+    payPlan,
+    unpayPlan,
+    undoToast,
     openIncomeForm,
     saveIncome,
     askDeleteIncome,

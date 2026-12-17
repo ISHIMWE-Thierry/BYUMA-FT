@@ -1,12 +1,9 @@
-import { useState } from 'react'
 import type { App } from '../useApp'
-import type { Account, Income, Method, Plan, Prio } from '../types'
-import { dueWord, shortDate } from '../lib/calc'
-import { clean, groupTyped, MINUS } from '../lib/money'
+import type { Account, Method, Prio } from '../types'
+import { clean, groupTyped } from '../lib/money'
 import { convert } from '../lib/rates'
-import { CurCode, DANGER, FormError, LINE, pick } from '../components/ui'
-import { ACCENT } from '../components/ui'
-import { CrossIcon, InfoIcon, MICON } from '../components/icons'
+import { ACCENT, CurCode, DANGER, FormError, LINE, pick } from '../components/ui'
+import { ChevronRight, MICON } from '../components/icons'
 
 const border = (app: App, field: string) => (app.errField === field ? DANGER : LINE)
 
@@ -177,11 +174,8 @@ function BalAccount({ app, a }: { app: App; a: Account }) {
   const Icon = MICON[a.kind]
   const form = app.accForm
   const many = a.curs.length > 1
-  const meta = [
-    many ? null : a.curs[0],
-    a.excluded ? 'not counted' : null,
-    'tap to change',
-  ].filter(Boolean)
+  // The field already says the currency; only say what it cannot show.
+  const meta = a.excluded ? 'Not counted' : ''
   return (
     <div className={form && form.id === a.id ? 'plan-item is-open' : 'plan-item'}>
       <div className="bal-line">
@@ -194,8 +188,11 @@ function BalAccount({ app, a }: { app: App; a: Account }) {
           aria-label={'Change ' + a.name}
           onClick={() => app.openAccForm(a)}
         >
-          <span className="plan-name">{a.name}</span>
-          <span className="plan-date">{meta.join(' · ')}</span>
+          <span className="plan-name bal-name">
+            {a.name}
+            <ChevronRight size={10} color="#9497a5" />
+          </span>
+          {meta && <span className="plan-date">{meta}</span>}
         </button>
         {!many && <BalField app={app} a={a} c={a.curs[0]} label={a.name + ' balance'} />}
       </div>
@@ -239,11 +236,8 @@ export function Balance({ app }: { app: App }) {
     )
 
   return (
-    <div className="page">
+    <div className="page page-balance">
       <div className="headline-26">What do you have now?</div>
-      <div className="helper mt-9">
-        What each account holds now.
-      </div>
 
       <div className="section-label">Accounts</div>
       <div className="list-card">
@@ -306,8 +300,6 @@ export function Balance({ app }: { app: App }) {
         </div>
       )}
 
-      <div className="helper">Rates are estimates. Edit any.</div>
-
       <button
         type="button"
         className="btn-save"
@@ -317,43 +309,6 @@ export function Balance({ app }: { app: App }) {
         Save
       </button>
     </div>
-  )
-}
-
-/**
- * A section's one-line header: the label, an (i) that folds a short
- * explanation in and out, and the section's own total on the right.
- */
-function SectionHead({
-  label,
-  total,
-  note,
-  open,
-  onInfo,
-}: {
-  label: string
-  total: string
-  note: string
-  open: boolean
-  onInfo: () => void
-}) {
-  return (
-    <>
-      <div className="section-head">
-        <span className="section-label">{label}</span>
-        <button
-          type="button"
-          className="info-btn"
-          aria-label={'About ' + label.toLowerCase()}
-          aria-expanded={open}
-          onClick={onInfo}
-        >
-          <InfoIcon />
-        </button>
-        {total !== '' && <span className="section-total">{total}</span>}
-      </div>
-      {open && <div className="info-note">{note}</div>}
-    </>
   )
 }
 
@@ -377,14 +332,6 @@ const PRIO_WORDS: { p: Prio; word: string }[] = [
   { p: 2, word: 'half' },
   { p: 3, word: 'a fifth' },
 ]
-
-const PRIO_COLOR: Record<Prio, string> = { 1: DANGER, 2: '#7b5ec7', 3: '#8f92a0' }
-
-// A missing date sorts last, so the vague plans sink below the dated ones.
-const byPlan = (a: Plan, b: Plan) =>
-  a.prio - b.prio || (a.date || '￿').localeCompare(b.date || '￿')
-const byWhen = (a: Income, b: Income) =>
-  (a.date || '￿').localeCompare(b.date || '￿')
 
 /** The plan form. Drops in under the row being edited, or under the add link. */
 export function PlanFormBox({ app, inCard }: { app: App; inCard?: boolean }) {
@@ -438,24 +385,9 @@ export function PlanFormBox({ app, inCard }: { app: App; inCard?: boolean }) {
       <DateRow value={pf.date} onChange={(v) => app.setPlanForm({ ...pf, date: v })} />
       <FormError message={['pname', 'pamt'].includes(app.errField) ? app.formError : ''} />
       <div className="form-actions">
-        {/* Editing one: the other button removes it; tapping its row folds the form. */}
-        {pf.id ? (
-          <button
-            type="button"
-            className="editor-cancel"
-            style={{ color: DANGER }}
-            onClick={() => {
-              const p = app.data.plans.find((x) => x.id === pf.id)
-              if (p) app.askDeletePlan(p)
-            }}
-          >
-            Remove
-          </button>
-        ) : (
-          <button type="button" className="editor-cancel" onClick={() => app.setPlanForm(null)}>
-            Cancel
-          </button>
-        )}
+        <button type="button" className="editor-cancel" onClick={() => app.setPlanForm(null)}>
+          Cancel
+        </button>
         <button
           type="button"
           className="editor-save"
@@ -524,23 +456,9 @@ export function IncomeFormBox({ app, inCard }: { app: App; inCard?: boolean }) {
 
       <FormError message={['iname', 'iamt'].includes(app.errField) ? app.formError : ''} />
       <div className="form-actions">
-        {inf.id ? (
-          <button
-            type="button"
-            className="editor-cancel"
-            style={{ color: DANGER }}
-            onClick={() => {
-              const i = app.data.incomes.find((x) => x.id === inf.id)
-              if (i) app.askDeleteIncome(i)
-            }}
-          >
-            Remove
-          </button>
-        ) : (
-          <button type="button" className="editor-cancel" onClick={() => app.setIncomeForm(null)}>
-            Cancel
-          </button>
-        )}
+        <button type="button" className="editor-cancel" onClick={() => app.setIncomeForm(null)}>
+          Cancel
+        </button>
         <button
           type="button"
           className="editor-save"
@@ -549,268 +467,6 @@ export function IncomeFormBox({ app, inCard }: { app: App; inCard?: boolean }) {
         >
           {inf.id ? 'Save changes' : 'Add income'}
         </button>
-      </div>
-    </div>
-  )
-}
-
-/**
- * Plans, the safety net, and expected income — the three dials behind
- * spendable, each its own section with its total on the right and an (i)
- * holding the one-line explanation. Editing drops the form in right under
- * the row it belongs to.
- */
-export function PlansScreen({ app }: { app: App }) {
-  const { data, selCurs, activeCur } = app
-  const rates = data.rates
-  const pf = app.planForm
-  const inf = app.incomeForm
-  const plans = data.plans.slice().sort(byPlan)
-  const incomes = data.incomes.slice().sort(byWhen)
-  const [info, setInfo] = useState<'plans' | 'safety' | 'income' | null>(null)
-  const toggleInfo = (k: 'plans' | 'safety' | 'income') =>
-    setInfo((cur) => (cur === k ? null : k))
-
-  const plansTotal = plans.reduce((s, p) => s + convert(rates, p.amt, p.cur, activeCur), 0)
-  const incomeTotal = incomes
-    .filter((i) => !i.receivedAt)
-    .reduce((s, i) => s + convert(rates, i.amt, i.cur, activeCur), 0)
-  const safetyTotal = convert(rates, data.safety.amt, data.safety.cur, activeCur)
-  const safetyDirty = (Number(app.fSafety) || 0) !== data.safety.amt
-
-  return (
-    <div className="page page-plans">
-      {/* ---------------- plans ---------------- */}
-      <SectionHead
-        label="Plans"
-        total={plansTotal > 0 ? app.fmtIn(plansTotal, activeCur) : ''}
-        note="Money set aside before it is spent. All of a P1, half of a P2, a fifth of a P3."
-        open={info === 'plans'}
-        onInfo={() => toggleInfo('plans')}
-      />
-      {plans.length > 0 && (
-        <div className="list-card">
-          {plans.map((p) => (
-            <div className={pf && pf.id === p.id ? 'plan-item is-open' : 'plan-item'} key={p.id}>
-              <div className="plan-row" onClick={() => app.openPlanForm(p)}>
-                <span
-                  className="prio-badge"
-                  style={{ color: PRIO_COLOR[p.prio], borderColor: PRIO_COLOR[p.prio] }}
-                >
-                  P{p.prio}
-                </span>
-                <span className="plan-main">
-                  <span className="plan-name">{p.name}</span>
-                  {p.date && (
-                    <span className="plan-date">
-                      {shortDate(p.date)}
-                      {dueWord(p.date) && dueWord(p.date) !== 'past' && (
-                        <span className="due-tag">{dueWord(p.date)}</span>
-                      )}
-                    </span>
-                  )}
-                </span>
-                <span className="plan-amt">{app.fmtIn(p.amt, p.cur)}</span>
-                <button
-                  type="button"
-                  className="received-btn"
-                  style={{ background: ACCENT, color: '#fff' }}
-                  aria-label={'Paid ' + p.name}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    app.askPayPlan(p)
-                  }}
-                >
-                  Paid
-                </button>
-                <button
-                  type="button"
-                  className="x-btn"
-                  aria-label={'Remove ' + p.name}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    app.askDeletePlan(p)
-                  }}
-                >
-                  <CrossIcon />
-                </button>
-              </div>
-              {pf && pf.id === p.id && <PlanFormBox app={app} inCard />}
-            </div>
-          ))}
-        </div>
-      )}
-      {pf && pf.id === null ? (
-        <PlanFormBox app={app} />
-      ) : (
-        <button type="button" className="extra-link mt-14" onClick={() => app.openPlanForm()}>
-          ＋ Add a plan
-        </button>
-      )}
-
-      {/* ---------------- safety net ---------------- */}
-      <SectionHead
-        label="Safety net"
-        total={safetyTotal > 0 ? app.fmtIn(safetyTotal, activeCur) : ''}
-        note="What remains if every plan happened and the musts were paid. 70% is held back."
-        open={info === 'safety'}
-        onInfo={() => toggleInfo('safety')}
-      />
-      <div
-        className="money-row"
-        style={{ marginBottom: 0, borderColor: border(app, 'safety') }}
-      >
-        <CurCode cur={data.safety.cur} curs={selCurs} onPick={app.setSafetyCur} />
-        <input
-          className="money-input"
-          type="text"
-          inputMode="decimal"
-          aria-label="Safety net"
-          placeholder="0"
-          value={app.fSafety ? groupTyped(app.fSafety) : ''}
-          onChange={(e) => app.editSafety(e.target.value)}
-        />
-      </div>
-      <FormError message={app.errField === 'safety' ? app.formError : ''} />
-      {(safetyDirty || data.safety.amt > 0) && (
-        <div className="safety-actions">
-          {safetyDirty && (
-            <button
-              type="button"
-              className="btn-set"
-              style={{ background: ACCENT }}
-              onClick={app.saveSafety}
-            >
-              Set safety net
-            </button>
-          )}
-          {data.safety.amt > 0 && (
-            <button type="button" className="btn-reset" onClick={app.resetSafety}>
-              Reset
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* ---------------- expected income ---------------- */}
-      <SectionHead
-        label="Expected income"
-        total={incomeTotal > 0 ? app.fmtIn(incomeTotal, activeCur) : ''}
-        note="Money on its way. The switch counts it into spendable before it arrives."
-        open={info === 'income'}
-        onInfo={() => toggleInfo('income')}
-      />
-      {incomes.length > 0 && (
-        <div className="list-card">
-          {incomes.map((i) => (
-            <div className={inf && inf.id === i.id ? 'plan-item is-open' : 'plan-item'} key={i.id}>
-              <div
-                className="plan-row"
-                style={{ opacity: i.receivedAt ? 0.6 : 1 }}
-                onClick={() => app.openIncomeForm(i)}
-              >
-                <span className="plan-main">
-                  <span className="plan-name">{i.name}</span>
-                  <span className="plan-date">
-                    {i.receivedAt
-                      ? 'received'
-                      : i.date
-                        ? shortDate(i.date)
-                        : ''}
-                    {!i.receivedAt && dueWord(i.date) && dueWord(i.date) !== 'past' && (
-                      <span className="due-tag">{dueWord(i.date)}</span>
-                    )}
-                  </span>
-                </span>
-                <span className="plan-amt">{app.fmtIn(i.amt, i.cur)}</span>
-                {/* Received puts it in the balance; until then the switch
-                    decides whether it counts into spendable early. */}
-                <button
-                  type="button"
-                  className="received-btn"
-                  style={i.receivedAt ? undefined : { background: ACCENT, color: '#fff' }}
-                  aria-label={(i.receivedAt ? 'Expect ' : 'Received ') + i.name}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    app.receiveIncome(i)
-                  }}
-                >
-                  {i.receivedAt ? 'Undo' : 'Received'}
-                </button>
-                {!i.receivedAt && (
-                  <button
-                    type="button"
-                    className="toggle toggle-sm"
-                    role="switch"
-                    aria-checked={i.counted}
-                    aria-label={'Count ' + i.name + ' into spendable'}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      app.toggleCounted(i.id)
-                    }}
-                    style={{
-                      background: i.counted ? ACCENT : 'rgba(20,22,31,.14)',
-                      justifyContent: i.counted ? 'flex-end' : 'flex-start',
-                    }}
-                  >
-                    <span />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="x-btn"
-                  aria-label={'Remove ' + i.name}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    app.askDeleteIncome(i)
-                  }}
-                >
-                  <CrossIcon />
-                </button>
-              </div>
-              {inf && inf.id === i.id && <IncomeFormBox app={app} inCard />}
-            </div>
-          ))}
-        </div>
-      )}
-      {inf && inf.id === null ? (
-        <IncomeFormBox app={app} />
-      ) : (
-        <button type="button" className="extra-link mt-14" onClick={() => app.openIncomeForm()}>
-          ＋ Add income
-        </button>
-      )}
-
-      {/* ---------------- how spendable is born ---------------- */}
-      <div className="sum-card">
-        <div className="sum-row">
-          <span>Total balance</span>
-          <span>{app.fmtIn(app.balanceAll, activeCur)}</span>
-        </div>
-        <div className="sum-row">
-          <span>Plans</span>
-          <span>{MINUS + ' ' + app.fmtIn(app.plansOff, activeCur)}</span>
-        </div>
-        <div className="sum-row">
-          <span>Safety net · 70%</span>
-          <span>{MINUS + ' ' + app.fmtIn(app.safetyOff, activeCur)}</span>
-        </div>
-        {app.debtsOff > 0 && (
-          <div className="sum-row">
-            <span>Debts</span>
-            <span>{MINUS + ' ' + app.fmtIn(app.debtsOff, activeCur)}</span>
-          </div>
-        )}
-        {app.incomeIn > 0 && (
-          <div className="sum-row">
-            <span>Income counted</span>
-            <span>{'+ ' + app.fmtIn(app.incomeIn, activeCur)}</span>
-          </div>
-        )}
-        <div className="sum-total">
-          <span>Spendable</span>
-          <span>{app.fmtIn(app.spend, activeCur)}</span>
-        </div>
       </div>
     </div>
   )

@@ -111,10 +111,12 @@ from then on — Record stays in view above the keyboard while you type.
 **Profile → Categories** is where one is renamed (every expense filed
 under it follows) or removed.
 
-**Money in.** Under Record, **Record income** opens a small form: the
-amount and where it came from. It joins the balance at once and shows in
-Recent in green. It is kept with the incomes on the Plans screen, where it
-can be undone.
+**Money in.** Under Record, **Record income** swaps the recorder for the
+income form, in the same place at the top, with a slow fade: the amount
+(the keyboard opens once the form has settled), where it came from, and
+Cancel and Record right under them, all above the keyboard. It joins the
+balance at once and shows in Recent and History in green; the cross on it
+in History deletes it.
 
 **Recent** shows the last four things recorded, money out and money in,
 with **See all** for History. Totals live on Analytics.
@@ -159,13 +161,14 @@ day-by-day strip.
    income**, **Money lent**, a **Debt** or the **Safety net**. The form
    follows the choice.
 3. **Plans**, **Expected income**, **Money lent**, **Debts**, **Safety
-   net** — each appears once it has something in it. Tap a plan, an income
-   or the safety net to change or remove it; **Received** puts an income in
-   the balance, and **Paid** marks a plan done. Tap a loan or a debt when
-   money is paid back, in part or all (leave the amount empty for all of
-   it). A form opens under its own row, which is tinted while it is open,
-   with a gap before the next row. In any amount field, tap the currency
-   code (RWF ⌄) to choose another.
+   net** — each appears once it has something in it. Tap a plan or an
+   income and three choices open under it, side by side: **Paid** (or
+   **Received**), **Edit**, and a bin to delete it. Tap the safety net to
+   change or remove it. Tap a loan or a debt when money is paid back, in
+   part or all (leave the amount empty for all of it). The open row is
+   tinted, with a gap before the next row. In an amount field the
+   currencies sit as small boxes on the left — RWF, TL, USD — and the
+   filled one is in use; tap another to switch.
 
 **Money lent and debts.** Lent money leaves the account it came from and
 the total at once, and is never counted as spending; it comes back as it
@@ -183,7 +186,8 @@ account actually holds. From then on every expense you record comes off
 it, and every income you record or mark received goes on, so the balance
 is always up to date without retyping it. Whenever the real figure has
 drifted — cash spent and never recorded — enter it again and it simply
-replaces the old one.
+replaces the old one. The page keeps to the essentials: each account's
+name (with a › to change it) and its field, roomy spacing, and the rates.
 
 **Accounts** are the places the money sits — Ziraat, Albaraka, Vakıf, the
 cash in your pocket. One account can hold **several currencies**: Cash
@@ -213,11 +217,13 @@ you like, a date:
 - **P2 — likely.** Half is set aside.
 - **P3 — loose.** A fifth is set aside.
 
-When a plan happens, tap **Paid** on its row. It becomes an expense,
+When a plan happens, tap it, then **Paid**. It becomes an expense,
 recorded today in its own currency: the money comes off the balance, the
 plan leaves the list, and the payment shows in History with a **Plan**
 tag. Spendable stays where it was, because that money was already set
-aside.
+aside. Tapped by mistake? **Undo** on the message that follows puts it
+back; later, open the payment in History and tap **Not paid** to make it
+a plan again, with its priority and date.
 
 The **Safety net** (＋ Add → Safety net) is the money you want to remain
 with if every plan happened and the musts were done. **70% of it** is held
@@ -227,9 +233,10 @@ should not pretend otherwise.
 **Expected income** (＋ Add → Expected income) is money on its way to you: a salary,
 a client paying. Each row has a switch: flip it on and that money counts
 into what you can spend before it arrives; leave it off and the app waits
-until you actually have it. On the day it lands, tap **Received**: the
-money joins the balance. **Undo** takes
-it back out if you tapped by mistake.
+until you actually have it. On the day it lands, tap it, then
+**Received**: the money joins the balance. **Undo** on the message takes
+it back out if you tapped by mistake; later, tap it in History and choose
+**Not received yet**.
 
 So:
 
@@ -240,9 +247,6 @@ Spendable = Total balance (money in hand + savings)
           − What you still owe on debts
           + Expected income you count in
 ```
-
-The bottom of the Plans screen shows exactly this sum with your own
-numbers, so you can always see where the figure comes from.
 
 The app warns you in two ways:
 
@@ -614,9 +618,7 @@ Two smaller adjustments you asked for during the build:
   appears above it, with today playing that role until you pick another.
 - Editing an expense offers a **Details** line for clarification. It lives
   only inside the editor — the list stays as clean as the design drew it.
-- On the Plans screen each section keeps its explanation behind a small
-  **(i)**, shows its own **total on the right**, and every amount field
-  groups thousands with commas as you type.
+- Every amount field groups thousands with commas as you type.
 - A short **first-run tour** appears once, right after sign-up: four
   swipeable slides whose pictures are working miniatures of the app's own
   cards. Skippable, and it holds still for phones that ask for reduced

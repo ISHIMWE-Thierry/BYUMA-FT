@@ -185,10 +185,11 @@ for (const device of DEVICES) {
 
   // Money in, from the quiet link under the recorder.
   await page.click('text=Record income')
+  await page.waitForTimeout(700)
   await page.fill('input[aria-label="Income amount"]', '50000')
   await page.fill('input[aria-label="Where it came from"]', 'Salary')
   await shoot(page, device, '2.3-income')
-  await page.click('.income-card .editor-save')
+  await page.click('.recorder-income .editor-save')
   await page.waitForTimeout(300)
   await page.evaluate(() => document.querySelector('.scroll').scrollTo(0, 99999))
   await page.waitForTimeout(200)
@@ -254,10 +255,14 @@ for (const device of DEVICES) {
   await page.fill('.fp-add-box input[aria-label="Amount"]', '300000')
   await page.click('.fp-add-box button[aria-label="Count it in already"]')
   await page.click('.fp-add-box >> text=Add income')
-  await page.waitForSelector('button[aria-label="Received Salary"]')
+  await page.waitForSelector('button[aria-label="Income Salary"]')
 
-  // editing drops the form in right under the row
+  // Tapping a plan offers Paid, Edit and the bin; Edit drops the form in.
   await page.click('button[aria-label="Plan Rent"]')
+  await page.waitForSelector('.row-actions')
+  await page.waitForTimeout(400)
+  await shoot(page, device, '3.3-plan-actions')
+  await page.click('button[aria-label="Edit Rent"]')
   await page.waitForSelector('.plan-item .mini-form')
   await shoot(page, device, '3.3-plan-edit')
   // The whole open form, and the space between it and the row after.

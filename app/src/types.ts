@@ -86,6 +86,9 @@ export interface Expense {
   at: number
   /** Paid from a plan: the plan became this expense when marked paid. */
   plan?: boolean
+  /** The plan's priority and date, so "Not paid" can put it back as it was. */
+  planPrio?: Prio
+  planDate?: string
 }
 
 /** How hard a plan is committed. P1 is certain, P2 likely, P3 loose. */
@@ -232,6 +235,8 @@ export type Screen =
 export interface ToastState {
   text: string
   kind: 'ok' | 'warn'
+  /** Offered beside the text for a few seconds: takes the action back. */
+  undo?: () => void
 }
 
 export interface ConfirmState {

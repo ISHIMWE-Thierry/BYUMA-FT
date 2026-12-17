@@ -4,7 +4,7 @@ import type { Income, Loan, Plan } from '../types'
 import { dayStamp, owed, planTake, shortDate } from '../lib/calc'
 import { clean, groupTyped } from '../lib/money'
 import { convert } from '../lib/rates'
-import { ChevronRight, WarnIcon } from '../components/icons'
+import { BinIcon, ChevronRight, WarnIcon } from '../components/icons'
 import { ACCENT, CurCode, DANGER, FormError, HideEye, LINE, VIOLET, pick } from '../components/ui'
 import { CurrencyTabs } from './Stats'
 import { INCOME } from './Home'
@@ -102,24 +102,52 @@ export function Position({ app }: { app: App }) {
     { label: 'Total balance', value: app.balanceAll },
   ].filter((r) => app.fmtIn(r.value, activeCur) !== zero)
 
-  // A row's own form folds in under it; opening one closes everything else.
-  const editPlan = (p: Plan) => {
-    if (app.planForm?.id === p.id) return app.setPlanForm(null)
+  // Tapping a plan or an income opens its actions under it — Paid or
+  // Received, Edit, and the bin. Edit swaps them for the form. Tapping the
+  // row again folds whichever is open; opening one closes everything else.
+  const [menu, setMenu] = useState<string | null>(null)
+  const closeRows = () => {
     closeAdd()
+    app.setPlanForm(null)
+    app.setIncomeForm(null)
+    app.setSafetyForm(null)
+    app.setRepay(null)
+  }
+  const tapPlan = (p: Plan) => {
+    const open = menu === 'p' + p.id || app.planForm?.id === p.id
+    closeRows()
+    setMenu(open ? null : 'p' + p.id)
+  }
+  const tapIncome = (i: Income) => {
+    const open = menu === 'i' + i.id || app.incomeForm?.id === i.id
+    closeRows()
+    setMenu(open ? null : 'i' + i.id)
+  }
+  const editPlan = (p: Plan) => {
+    setMenu(null)
     app.openPlanForm(p)
   }
   const editIncome = (i: Income) => {
-    if (app.incomeForm?.id === i.id) return app.setIncomeForm(null)
-    closeAdd()
+    setMenu(null)
     app.openIncomeForm(i)
   }
+  // Anything else opening — the Add box, a loan, the safety net — closes
+  // the actions.
+  useEffect(() => {
+    if (adding || app.repay || app.safetyForm || app.loanForm) setMenu(null)
+  }, [adding, app.repay, app.safetyForm, app.loanForm])
   const editSafety = () => {
     if (app.safetyForm && kind !== 'safety') return app.setSafetyForm(null)
-    closeAdd()
+    closeRows()
     app.openSafety()
   }
   const payBack = (l: Loan) => {
-    if (app.repay?.loanId !== l.id) closeAdd()
+    if (app.repay?.loanId !== l.id) {
+      closeAdd()
+      app.setPlanForm(null)
+      app.setIncomeForm(null)
+      app.setSafetyForm(null)
+    }
     app.openRepay(l.id)
   }
 
@@ -217,46 +245,47 @@ export function Position({ app }: { app: App }) {
           </div>
           <div className="list-card">
             {plans.map((p) => {
-              const open = app.planForm?.id === p.id
+              const form = app.planForm?.id === p.id
+              const acts = menu === 'p' + p.id
               return (
-                <div className={open ? 'plan-item is-open' : 'plan-item'} key={p.id}>
-                  <div className="fp-row">
-                    <button
-                      type="button"
-                      className="fp-loan fp-grow"
-                      aria-label={'Plan ' + p.name}
-                      aria-expanded={open}
-                      onClick={() => editPlan(p)}
+                <div className={form || acts ? 'plan-item is-open' : 'plan-item'} key={p.id}>
+                  <button
+                    type="button"
+                    className="fp-row fp-loan"
+                    aria-label={'Plan ' + p.name}
+                    aria-expanded={form || acts}
+                    onClick={() => tapPlan(p)}
+                  >
+                    <span
+                      className="prio-badge"
+                      style={{ color: PRIO_COLOR[p.prio], borderColor: PRIO_COLOR[p.prio] }}
                     >
-                      <span
-                        className="prio-badge"
-                        style={{ color: PRIO_COLOR[p.prio], borderColor: PRIO_COLOR[p.prio] }}
-                      >
-                        P{p.prio}
+                      P{p.prio}
+                    </span>
+                    <span className="plan-main">
+                      <span className="plan-name">{p.name}</span>
+                      <span className="plan-date">
+                        {p.date ? shortDate(p.date) + ' · ' : ''}
+                        {app.fmtIn(p.amt, p.cur)}
                       </span>
-                      <span className="plan-main">
-                        <span className="plan-name">{p.name}</span>
-                        <span className="plan-date">
-                          {p.date ? shortDate(p.date) + ' · ' : ''}
-                          {app.fmtIn(p.amt, p.cur)}
-                        </span>
-                      </span>
-                      <span className="fp-amt">
-                        {m(app.fmtIn(planTake(rates, p, activeCur), activeCur))}
-                      </span>
-                    </button>
-                    {/* Paid: it becomes an expense and comes off the balance. */}
-                    <button
-                      type="button"
-                      className="received-btn"
-                      style={{ background: ACCENT, color: '#fff', borderColor: ACCENT }}
-                      aria-label={'Paid ' + p.name}
-                      onClick={() => app.askPayPlan(p)}
-                    >
-                      Paid
-                    </button>
-                  </div>
-                  {open && <PlanFormBox app={app} inCard />}
+                    </span>
+                    <span className="fp-amt">
+                      {m(app.fmtIn(planTake(rates, p, activeCur), activeCur))}
+                    </span>
+                  </button>
+                  {acts && (
+                    <RowActions
+                      done="Paid"
+                      name={p.name}
+                      onDone={() => {
+                        setMenu(null)
+                        app.payPlan(p)
+                      }}
+                      onEdit={() => editPlan(p)}
+                      onRemove={() => app.askDeletePlan(p)}
+                    />
+                  )}
+                  {form && <PlanFormBox app={app} inCard />}
                 </div>
               )
             })}
@@ -272,38 +301,46 @@ export function Position({ app }: { app: App }) {
             <span className="section-total">{m(app.fmtIn(incomeTotal, activeCur))}</span>
           </div>
           <div className="list-card">
-            {incomes.map((i) => (
-              <div className={app.incomeForm?.id === i.id ? 'plan-item is-open' : 'plan-item'} key={i.id}>
-                <div className="fp-row">
+            {incomes.map((i) => {
+              const form = app.incomeForm?.id === i.id
+              const acts = menu === 'i' + i.id
+              return (
+                <div className={form || acts ? 'plan-item is-open' : 'plan-item'} key={i.id}>
                   <button
                     type="button"
-                    className="fp-loan fp-grow"
+                    className="fp-row fp-loan"
                     aria-label={'Income ' + i.name}
-                    onClick={() => editIncome(i)}
+                    aria-expanded={form || acts}
+                    onClick={() => tapIncome(i)}
                   >
                     <span className="plan-main">
                       <span className="plan-name">{i.name}</span>
-                      <span className="plan-date">
-                        {[i.date ? shortDate(i.date) : '', i.counted ? 'counted in' : '']
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </span>
+                      {(i.date || i.counted) && (
+                        <span className="plan-date">
+                          {[i.date ? shortDate(i.date) : '', i.counted ? 'counted in' : '']
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
+                      )}
                     </span>
                     <span className="fp-amt">{m(app.fmtIn(i.amt, i.cur))}</span>
                   </button>
-                  <button
-                    type="button"
-                    className="received-btn"
-                    style={{ background: ACCENT, color: '#fff', borderColor: ACCENT }}
-                    aria-label={'Received ' + i.name}
-                    onClick={() => app.receiveIncome(i)}
-                  >
-                    Received
-                  </button>
+                  {acts && (
+                    <RowActions
+                      done="Received"
+                      name={i.name}
+                      onDone={() => {
+                        setMenu(null)
+                        app.receiveIncome(i)
+                      }}
+                      onEdit={() => editIncome(i)}
+                      onRemove={() => app.askDeleteIncome(i)}
+                    />
+                  )}
+                  {form && <IncomeFormBox app={app} inCard />}
                 </div>
-                {app.incomeForm?.id === i.id && <IncomeFormBox app={app} inCard />}
-              </div>
-            ))}
+              )
+            })}
           </div>
         </>
       )}
@@ -338,6 +375,49 @@ export function Position({ app }: { app: App }) {
           </div>
         </>
       )}
+    </div>
+  )
+}
+
+/**
+ * What a tapped plan or income offers, side by side: mark it done (Paid,
+ * Received), change it, or delete it.
+ */
+function RowActions({
+  done,
+  name,
+  onDone,
+  onEdit,
+  onRemove,
+}: {
+  done: string
+  name: string
+  onDone: () => void
+  onEdit: () => void
+  onRemove: () => void
+}) {
+  return (
+    <div className="row-actions">
+      <button
+        type="button"
+        className="row-act row-act-main"
+        style={{ background: ACCENT, borderColor: ACCENT, color: '#fff' }}
+        aria-label={done + ' ' + name}
+        onClick={onDone}
+      >
+        {done}
+      </button>
+      <button type="button" className="row-act" aria-label={'Edit ' + name} onClick={onEdit}>
+        Edit
+      </button>
+      <button
+        type="button"
+        className="row-act row-act-bin"
+        aria-label={'Remove ' + name}
+        onClick={onRemove}
+      >
+        <BinIcon />
+      </button>
     </div>
   )
 }

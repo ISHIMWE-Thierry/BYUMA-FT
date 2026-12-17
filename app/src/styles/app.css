@@ -2027,7 +2027,7 @@
   animation: l-drop 0.2s ease both;
 }
 
-.toast span:last-child {
+.toast .toast-text {
   flex: 1;
   font: 500 13.5px/1.35 var(--font-text);
   color: #fff;
@@ -4080,32 +4080,218 @@
   border-top: 12px solid var(--canvas);
 }
 
-/* The currency at the start of an amount: tap it to choose another. */
-.cur-pick {
-  position: relative;
-  display: inline-flex;
+/* The currency inside an amount field: a small box each, the one in use
+   filled. With them there, the amount itself is a touch smaller. */
+.cur-seg {
+  flex: none;
+  display: flex;
+  gap: 5px;
+  margin-left: -6px;
+  max-width: 60%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.cur-seg::-webkit-scrollbar {
+  display: none;
+}
+
+.cur-opt {
+  flex: none;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font: 600 11.5px/1 var(--font-text);
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+
+.cur-opt[aria-pressed='true'] {
+  background: var(--accent, #3b45c9);
+  border-color: var(--accent, #3b45c9);
+  color: #fff;
+}
+
+.money-row:has(.cur-seg) .money-input {
+  font-size: 23px;
+}
+
+/* Undo, beside the text of a toast that can be taken back. */
+.toast-undo {
+  flex: none;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 9px;
+  background: none;
+  color: #fff;
+  font: 600 13px/1 var(--font-text);
+  cursor: pointer;
+}
+
+/* ==================================================================
+   Plans and income on Finances: room to breathe, and a tapped row's
+   actions — mark it done, change it, delete it — side by side under it.
+================================================================== */
+.list-card .fp-row {
+  padding: 16px 18px;
+  gap: 12px;
+}
+
+.list-card .plan-main {
+  gap: 6px;
+}
+
+.row-actions {
+  display: flex;
+  gap: 8px;
+  padding: 0 18px 16px;
+  animation: l-rise 0.2s ease both;
+}
+
+.row-act {
+  flex: 1;
+  height: 44px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 500 14px/1 var(--font-text);
+  cursor: pointer;
+}
+
+.row-act-main {
+  flex: 1.4;
+}
+
+.row-act-bin {
+  flex: none;
+  width: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--danger, #b4553a);
+}
+
+/* Taking something back, in History: a quiet full-width button. */
+.editor-undo {
+  width: 100%;
+  height: 44px;
+  margin-top: 12px;
+  border: 1px dashed rgba(59, 69, 201, 0.4);
+  border-radius: 12px;
+  background: rgba(59, 69, 201, 0.05);
+  color: var(--accent, #3b45c9);
+  font: 500 13.5px/1 var(--font-text);
+  cursor: pointer;
+}
+
+.editor-undo-box {
+  padding-top: 0;
+}
+
+.editor-undo-box .helper {
+  margin-top: 8px;
+}
+
+/* ==================================================================
+   Home: the recorder and the income form take turns at the top. The one
+   arriving rises and fades in slowly; the one leaving fades out first.
+================================================================== */
+.mode-in {
+  animation: mode-in 0.56s cubic-bezier(0.22, 0.8, 0.24, 1) both;
+}
+
+.mode-out {
+  animation: mode-out 0.3s ease both;
+}
+
+@keyframes mode-in {
+  from {
+    opacity: 0;
+    transform: translateY(22px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes mode-out {
+  to {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mode-in,
+  .mode-out {
+    animation-duration: 0.01s;
+  }
+}
+
+.recorder-income {
+  padding: 64px 22px 24px;
+}
+
+.income-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  font: 500 15px/1 var(--font-text);
+  color: #1f7a5c;
+}
+
+.income-names {
+  flex-wrap: wrap;
+}
+
+.recorder-income .form-actions .editor-save {
+  flex: 1;
+}
+
+/* ==================================================================
+   Update balance: more room between everything, fewer words.
+================================================================== */
+.page-balance .section-label {
+  margin: 34px 0 12px;
+}
+
+.page-balance .bal-line {
+  gap: 12px;
+  padding: 14px 14px 14px 16px;
+}
+
+.page-balance .bal-name {
+  display: flex;
   align-items: center;
   gap: 6px;
-  margin-left: -8px;
-  padding: 7px 9px;
-  border-radius: 10px;
-  background: rgba(59, 69, 201, 0.08);
-  color: var(--accent, #3b45c9);
-  cursor: pointer;
 }
 
-.cur-pick svg {
-  flex: none;
+.page-balance .bal-curs {
+  gap: 10px;
+  padding: 0 14px 16px 58px;
 }
 
-.cur-pick select {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  border: 0;
-  font-size: 16px;
-  cursor: pointer;
-  appearance: none;
+.page-balance .extra-link {
+  margin-top: 18px;
+}
+
+.page-balance .bal-together {
+  margin: 30px 4px 0;
+  font-size: 14px;
+}
+
+.page-balance .rates-card {
+  margin-top: 26px;
+  padding: 18px 18px 8px;
+}
+
+.page-balance .btn-save {
+  margin-top: 30px;
 }
