@@ -15,7 +15,7 @@ import { Home } from './screens/Home'
 import { History } from './screens/History'
 import { Stats } from './screens/Stats'
 import { Position } from './screens/Position'
-import { Balance, PlansScreen } from './screens/Money'
+import { Balance } from './screens/Money'
 import { Categories, Currencies } from './screens/Currencies'
 import {
   ChangeEmail,
@@ -112,7 +112,6 @@ export default function App() {
           {screen === 'stats' && <Stats app={app} />}
           {screen === 'position' && <Position app={app} />}
           {screen === 'balance' && <Balance app={app} />}
-          {screen === 'plans' && <PlansScreen app={app} />}
           {screen === 'curs' && <Currencies app={app} />}
           {screen === 'cats' && <Categories app={app} />}
           {screen === 'phases' && <Phases app={app} />}
@@ -128,7 +127,7 @@ export default function App() {
             phone's keyboard does not push it up over the ways of paying. */}
         {onTab && !app.typing && <TabBar current={screen as Tab} onGo={(t) => app.go(t)} />}
 
-        <Toast toast={app.toast} />
+        <Toast toast={app.toast} onUndo={app.undoToast} />
         <ConfirmSheet confirm={app.confirm} onCancel={() => app.setConfirm(null)} />
         <Freeze label={app.busy} />
       </div>

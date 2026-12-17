@@ -3,7 +3,6 @@ import type { ConfirmState, ToastState } from '../types'
 import {
   AddIcon,
   ChartIcon,
-  ChevronDown,
   ChevronLeft,
   HistoryIcon,
   ErrorIcon,
@@ -271,7 +270,7 @@ export function FormError({ message }: { message: string }) {
   )
 }
 
-export function Toast({ toast }: { toast: ToastState | null }) {
+export function Toast({ toast, onUndo }: { toast: ToastState | null; onUndo?: () => void }) {
   if (!toast) return null
   return (
     <div
@@ -282,7 +281,12 @@ export function Toast({ toast }: { toast: ToastState | null }) {
       <span style={{ display: 'flex' }}>
         {toast.kind === 'ok' ? <OkIcon color="#fff" /> : <WarnIcon color="#fff" />}
       </span>
-      <span>{toast.text}</span>
+      <span className="toast-text">{toast.text}</span>
+      {toast.undo && (
+        <button type="button" className="toast-undo" onClick={onUndo}>
+          Undo
+        </button>
+      )}
     </div>
   )
 }
@@ -341,8 +345,8 @@ export function pick(on: boolean, off = '#fff', offFg = '#14161f') {
 
 /**
  * The currency at the start of an amount field. With more than one to
- * choose from it is the picker itself: tap the code, choose another. A
- * native select sits over it, so the phone's own list opens.
+ * choose from, each is a small box inside the field and the one in use is
+ * filled: tap another to switch. No list pops up.
  */
 export function CurCode({
   cur,
@@ -356,16 +360,18 @@ export function CurCode({
   const options = curs.includes(cur) ? curs : [cur, ...curs]
   if (options.length < 2) return <span className="money-code">{cur}</span>
   return (
-    <label className="money-code cur-pick">
-      {cur}
-      <ChevronDown />
-      <select aria-label="Currency" value={cur} onChange={(e) => onPick(e.target.value)}>
-        {options.map((c) => (
-          <option key={c} value={c}>
-            {c}
-          </option>
-        ))}
-      </select>
-    </label>
+    <span className="cur-seg" role="group" aria-label="Currency">
+      {options.map((c) => (
+        <button
+          key={c}
+          type="button"
+          className="cur-opt"
+          aria-pressed={c === cur}
+          onClick={() => onPick(c)}
+        >
+          {c}
+        </button>
+      ))}
+    </span>
   )
 }

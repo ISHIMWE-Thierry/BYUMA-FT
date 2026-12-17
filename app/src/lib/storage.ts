@@ -295,6 +295,8 @@ function asItems(v: unknown, accounts: Pick<Account, 'id' | 'kind'>[]): Expense[
         cur: typeof i.cur === 'string' ? i.cur : 'RWF',
         at: typeof i.at === 'number' ? i.at : Date.now(),
         ...(i.plan === true ? { plan: true } : {}),
+        ...(i.planPrio === 1 || i.planPrio === 2 || i.planPrio === 3 ? { planPrio: i.planPrio } : {}),
+        ...(typeof i.planDate === 'string' && i.planDate ? { planDate: i.planDate } : {}),
       }
     })
 }
