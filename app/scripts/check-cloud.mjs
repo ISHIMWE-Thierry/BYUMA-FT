@@ -237,8 +237,9 @@ const cuDoc = await (await fetch(`${REST}/users`, { headers: { Authorization: 'B
 const cuDiffs = (cuDoc.documents ?? [])
   .flatMap((d) => d.fields?.checkups?.arrayValue?.values ?? [])
   .map((v) => v.mapValue.fields.diff?.mapValue?.fields?.RWF)
+  .filter(Boolean)
   .map((f) => Number(f?.integerValue ?? f?.doubleValue))
-check('and no check-up is kept', cuDiffs.length === 0, cuDiffs.join(', ') || 'none')
+check('and no unrecorded difference is kept', cuDiffs.length === 0, cuDiffs.join(', ') || 'none')
 
 console.log('\n6. Accounts for the balance, a started phase, income received, a way of paying hidden')
 // An account named on the Balance screen holds part of the balance, in
@@ -516,6 +517,22 @@ await bob.page.click('.plan-item .mini-form >> text=Remove')
 await bob.page.waitForSelector('button[aria-label="Safety net"]', { state: 'detached', timeout: 5000 })
 check('and it is removed from its own row', spendOf(await card()) === spendOf(paidSome))
 
+// Paid: the plan becomes an expense, off the balance and into History.
+const handOf = (t) => Number((t.match(/Money in hand\s*RWF ([\d,]+)/) || [])[1]?.replace(/,/g, '') ?? NaN)
+await add('Plan')
+await bob.page.fill('input[aria-label="Plan name"]', 'Phone bill')
+await bob.page.fill('.fp-add-box input[aria-label="Amount"]', '5000')
+await bob.page.click('.fp-add-box >> text=Add plan')
+await bob.page.waitForSelector('button[aria-label="Paid Phone bill"]', { timeout: 5000 })
+const beforePay = await card()
+await bob.page.click('button[aria-label="Paid Phone bill"]')
+await bob.page.waitForSelector('.sheet', { timeout: 5000 })
+await bob.page.click('.sheet-go')
+await bob.page.waitForSelector('button[aria-label="Plan Phone bill"]', { state: 'detached', timeout: 5000 })
+const afterPay = await card()
+check('a plan marked Paid comes off the list and its amount off the balance', handOf(beforePay) - handOf(afterPay) === 5000, `${handOf(beforePay)} → ${handOf(afterPay)}`)
+check('and spendable stays put, the money having been set aside', spendOf(afterPay) === spendOf(beforePay), `${spendOf(beforePay)} → ${spendOf(afterPay)}`)
+
 // One Cash, several currencies: a field for each under it.
 const totalOf = async () => {
   const t = await card()
@@ -617,7 +634,7 @@ await add('Money lent')
 await bob.page.fill('input[aria-label="Lent to"]', 'Aline')
 await bob.page.fill('input[aria-label="Amount lent"]', '5')
 await bob.page.click('.fp-form .pick-chip >> text=Cash')
-await bob.page.click('.fp-form .pick-chip >> text=USD')
+await bob.page.selectOption('.fp-form select[aria-label="Currency"]', 'USD')
 await bob.page.click('.fp-form .editor-save')
 await bob.page.waitForSelector('button[aria-label="Loan to Aline"]', { timeout: 5000 })
 const aline = (await bob.page.textContent('button[aria-label="Loan to Aline"]')).replace(/\s+/g, ' ')
@@ -647,6 +664,22 @@ check(
   'and the expenses filed under it follow',
   (await bob.page.locator('.tl-note >> text="Food shop"').count()) === 1 &&
     (await bob.page.locator('.tl-note >> text="Groceries"').count()) === 0,
+)
+
+// History holds every movement of money, not only the expenses.
+const notes = (await bob.page.locator('.tl-note').allTextContents()).map((t) => t.trim())
+const has = (t) => notes.includes(t)
+check('History shows a paid plan, tagged', (await bob.page.locator('.tl-note:has(.tl-tag) >> text=Phone bill').count()) === 1)
+check(
+  'and lending, borrowing and what was paid back',
+  has('Lent to Eric') && has('Eric paid back') && has('Borrowed from Mugisha') && has('Paid back Mugisha'),
+  notes.filter((t) => /Eric|Mugisha/.test(t)).join(' | '),
+)
+check('and income received', has('Salary'), notes.slice(0, 12).join(' | '))
+check('and balance updates and savings', has('Balance updated') && has('Savings'), notes.filter((t) => /Balance|Savings/.test(t)).join(' | '))
+check(
+  'and the timeline has no rail down its side',
+  (await bob.page.locator('.tl-dot, .tl-rule').count()) === 0,
 )
 
 // A way of paying kept off the recorder.

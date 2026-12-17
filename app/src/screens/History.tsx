@@ -2,6 +2,9 @@ import { useEffect, useRef } from 'react'
 import type { App } from '../useApp'
 import { today } from '../useApp'
 import type { Expense, Phase } from '../types'
+import { convert } from '../lib/rates'
+import { MINUS } from '../lib/money'
+import { INCOME } from './Home'
 import {
   amountIn,
   byDay,
@@ -15,12 +18,110 @@ import {
   sumIn,
 } from '../lib/calc'
 import { groupTyped, sanitizeAmount } from '../lib/money'
-import { BinIcon, ChevronRight, CrossIcon, MICON, PlusIcon } from '../components/icons'
+import {
+  BackIcon,
+  BinIcon,
+  ChevronRight,
+  CrossIcon,
+  InIcon,
+  MICON,
+  OutIcon,
+  PlusIcon,
+  SafeIcon,
+  SyncIcon,
+} from '../components/icons'
 import { ACCENT, ChipScroller, DANGER, FormError, LINE, pick } from '../components/ui'
 import { PhaseRecordBox } from './Phases'
 
+/** Money that moved without being spent: shown in History, not editable there. */
+interface Move {
+  k: 'move'
+  id: string
+  at: number
+  icon: 'in' | 'out' | 'back' | 'sync' | 'safe'
+  title: string
+  sub: string
+  /** In the main currency, already signed by `sign`. */
+  amt: number
+  sign: '+' | typeof MINUS | ''
+  color?: string
+}
+
+type Entry = { k: 'exp'; id: string; at: number; item: Expense } | Move
+
+const MOVE_ICON = { in: InIcon, out: OutIcon, back: BackIcon, sync: SyncIcon, safe: SafeIcon }
+
 /**
- * Everything recorded, newest first, by month and then by day.
+ * Everything else that moved money, as History rows: income received,
+ * money lent and borrowed and what was paid back, each balance update and
+ * what the savings did at it. Amounts are in the main currency, like the
+ * expenses beside them.
+ */
+function moves(app: App): Move[] {
+  const { data, mainCur } = app
+  const to = (n: number, c: string) => convert(data.rates, n, c, mainCur)
+  const sum = (m: Record<string, number>) =>
+    Object.entries(m).reduce((s, [c, n]) => s + to(n, c), 0)
+  const out: Move[] = []
+
+  for (const i of data.incomes) {
+    if (!i.receivedAt) continue
+    out.push({
+      k: 'move', id: 'in-' + i.id, at: i.receivedAt, icon: 'in',
+      title: i.name, sub: i.recorded ? 'Income' : 'Expected income, received',
+      amt: to(i.amt, i.cur), sign: '+', color: INCOME,
+    })
+  }
+
+  for (const l of data.loans) {
+    const acc = data.accounts.find((a) => a.id === l.accountId)?.name ?? 'an account'
+    out.push({
+      k: 'move', id: 'ln-' + l.id, at: l.at, icon: l.owe ? 'back' : 'out',
+      title: (l.owe ? 'Borrowed from ' : 'Lent to ') + l.person,
+      sub: l.before ? 'Only tracked' : (l.owe ? 'Into ' : 'From ') + acc,
+      amt: to(l.amt, l.cur), sign: l.before ? '' : l.owe ? '+' : MINUS,
+    })
+    for (const r of l.repayments) {
+      out.push({
+        k: 'move', id: 'rp-' + r.id, at: r.at, icon: l.owe ? 'out' : 'back',
+        title: l.owe ? 'Paid back ' + l.person : l.person + ' paid back',
+        sub: l.owe ? 'Debt' : 'Money lent',
+        amt: to(r.amt, l.cur), sign: l.owe ? MINUS : '+', color: l.owe ? undefined : INCOME,
+      })
+    }
+  }
+
+  // Balance updates, oldest first, so each one's savings can be compared
+  // with the one before.
+  let prev: Record<string, number> | null = null
+  for (const c of data.checkups.filter((x) => x.hand && x.saved).sort((a, b) => a.at - b.at)) {
+    out.push({
+      k: 'move', id: 'bu-' + c.id, at: c.at, icon: 'sync',
+      title: 'Balance updated', sub: 'Money in hand', amt: sum(c.hand!), sign: '',
+    })
+    const was: Record<string, number> = prev ?? {}
+    const delta = [...new Set([...Object.keys(c.saved!), ...Object.keys(was)])].reduce(
+      (s, cur) => s + to((c.saved![cur] ?? 0) - (was[cur] ?? 0), cur),
+      0,
+    )
+    if (Math.abs(delta) >= 0.005) {
+      out.push({
+        k: 'move', id: 'sv-' + c.id, at: c.at - 1, icon: 'safe',
+        title: 'Savings', sub: !prev ? 'Set' : delta > 0 ? 'Put in' : 'Taken out',
+        amt: Math.abs(delta), sign: !prev ? '' : delta > 0 ? '+' : MINUS,
+        color: prev && delta > 0 ? INCOME : undefined,
+      })
+    }
+    prev = c.saved!
+  }
+  return out
+}
+
+/**
+ * Everything that moved money, newest first, by month and then by day:
+ * expenses (a paid plan carries a Plan tag), income received, money lent
+ * and borrowed and paid back, balance updates and savings. The day and
+ * month totals are what was spent.
  *
  * Phases are optional, and live in the strip along the top: ＋ makes one —
  * from today, or around days already lived — and tapping one pins its
@@ -28,16 +129,22 @@ import { PhaseRecordBox } from './Phases'
  * phase: the phase's days are marked and the rest dimmed, so it is always
  * clear where the phase sits among everything else.
  *
- * Tapping a row opens the editor beneath it - amount, note, details, how it
- * was paid and the day it happened. The cross deletes, and always asks first.
+ * Tapping an expense opens the editor beneath it - amount, note, details,
+ * how it was paid and the day it happened. The cross deletes, and always
+ * asks first. The other rows are changed where they live, on Finances.
  */
 export function History({ app }: { app: App }) {
   const { data, mainCur } = app
-  const items = data.items
   const rates = data.rates
   const phases = sortPhases(data.phases)
   const current = phases.find((p) => p.id === app.histPeriod) ?? null
-  const groups = byDay(items)
+  const entries: Entry[] = [
+    ...data.items.map((item) => ({ k: 'exp' as const, id: item.id, at: item.at, item })),
+    ...moves(app),
+  ]
+  const groups = byDay(entries)
+  const spentOf = (es: Entry[]) =>
+    es.flatMap((e) => (e.k === 'exp' ? [e.item] : []))
 
   // Days into months, so a long history keeps its bearings.
   const months: { index: number; days: typeof groups }[] = []
@@ -54,13 +161,13 @@ export function History({ app }: { app: App }) {
     if (current) firstIn.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
   }, [current?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (items.length === 0 && phases.length === 0 && !app.phaseForm) {
+  if (entries.length === 0 && phases.length === 0 && !app.phaseForm) {
     return (
       <div className="page">
         <div className="empty">
           <span className="empty-badge">{data.cleared ? <BinIcon /> : <PlusIcon />}</span>
           <div className="empty-title">
-            {data.cleared ? 'Everything deleted' : 'No expenses yet'}
+            {data.cleared ? 'Everything deleted' : 'Nothing here yet'}
           </div>
           <div className="empty-sub">
             {data.cleared ? 'Nothing left to show.' : 'Your first one lands here.'}
@@ -114,18 +221,21 @@ export function History({ app }: { app: App }) {
 
       {/* ---------------- the whole timeline ---------------- */}
       {months.map((m) => {
-        const all = m.days.flatMap((g) => g.items)
+        const all = spentOf(m.days.flatMap((g) => g.items))
         return (
           <section className="tl-month" key={m.index}>
             <div className="tl-month-head">
               <span className="label-sm">{monthLabel(m.index)}</span>
-              <span className="tl-month-sum">{app.fmt(sumIn(rates, all, mainCur))}</span>
+              {all.length > 0 && (
+                <span className="tl-month-sum">{app.fmt(sumIn(rates, all, mainCur))}</span>
+              )}
             </div>
             <div className="timeline">
               {m.days.map((g) => {
                 const inside = !!current && inPhase(current, g.items[0].at)
                 const first = inside && !marked
                 if (first) marked = true
+                const spent = spentOf(g.items)
                 return (
                   <div
                     className={
@@ -134,24 +244,23 @@ export function History({ app }: { app: App }) {
                     key={g.off}
                     ref={first ? (el) => void (firstIn.current = el) : undefined}
                   >
-                    <span className="tl-rule" />
-                    <span
-                      className="tl-dot"
-                      style={{
-                        background: inside || (!current && g.off === 0) ? ACCENT : 'rgba(20,22,31,.22)',
-                      }}
-                    />
                     <div className="tl-head">
                       <span className="tl-day">
                         {g.label}
                         {inside && <span className="tl-phase-tag">{current!.name}</span>}
                       </span>
-                      <span className="tl-sum">{app.fmt(sumIn(rates, g.items, mainCur))}</span>
+                      {spent.length > 0 && (
+                        <span className="tl-sum">{app.fmt(sumIn(rates, spent, mainCur))}</span>
+                      )}
                     </div>
                     <div className="tl-card">
-                      {g.items.map((item, ix) => (
-                        <Row key={item.id} app={app} item={item} first={ix === 0} />
-                      ))}
+                      {g.items.map((e) =>
+                        e.k === 'exp' ? (
+                          <Row key={e.id} app={app} item={e.item} />
+                        ) : (
+                          <MoveRow key={e.id} app={app} move={e} />
+                        ),
+                      )}
                     </div>
                   </div>
                 )
@@ -301,13 +410,41 @@ function PhaseCard({ app, phase: ph }: { app: App; phase: Phase }) {
   )
 }
 
-function Row({ app, item, first }: { app: App; item: Expense; first: boolean }) {
+/** Money that moved without being spent: shown as it happened, not edited here. */
+function MoveRow({ app, move: mv }: { app: App; move: Move }) {
+  const Icon = MOVE_ICON[mv.icon]
+  return (
+    <div className="tl-item">
+      <div className="tl-row tl-row-static">
+        <span
+          className="tl-tile"
+          style={{
+            background: mv.color ? 'rgba(31,122,92,.1)' : 'rgba(20,22,31,.05)',
+            color: mv.color ?? 'var(--ink-2)',
+          }}
+        >
+          <Icon />
+        </span>
+        <span className="tl-main">
+          <span className="tl-note">{mv.title}</span>
+          <span className="tl-sub">{mv.sub}</span>
+        </span>
+        <span className="tl-amount" style={{ color: mv.color }}>
+          {(mv.sign ? mv.sign + ' ' : '') + app.fmt(mv.amt)}
+        </span>
+        <span className="x-space" />
+      </div>
+    </div>
+  )
+}
+
+function Row({ app, item }: { app: App; item: Expense }) {
   const Icon = MICON[item.method]
   const editing = app.editId === item.id
   const shown = amountIn(app.data.rates, item, app.mainCur)
 
   return (
-    <div style={{ borderTop: first ? '1px solid transparent' : '1px solid rgba(20,22,31,.055)' }}>
+    <div className={editing ? 'tl-item is-open' : 'tl-item'}>
       <div className="tl-row" onClick={() => app.openEditor(item)}>
         <span
           className="tl-tile"
@@ -317,7 +454,10 @@ function Row({ app, item, first }: { app: App; item: Expense; first: boolean }) 
         >
           <Icon />
         </span>
-        <span className="tl-note">{item.note || app.methodName(item.method)}</span>
+        <span className="tl-note">
+          {item.note || app.methodName(item.method)}
+          {item.plan && <span className="tl-tag">Plan</span>}
+        </span>
         <span className="tl-amount">{app.fmt(shown)}</span>
         <button
           type="button"

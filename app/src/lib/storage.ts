@@ -265,6 +265,8 @@ function asCheckups(v: unknown): Checkup[] {
       at: c.at,
       diff: c.diff && typeof c.diff === 'object' ? { ...c.diff } : {},
       total: c.total && typeof c.total === 'object' ? { ...c.total } : {},
+      ...(c.hand && typeof c.hand === 'object' ? { hand: { ...c.hand } } : {}),
+      ...(c.saved && typeof c.saved === 'object' ? { saved: { ...c.saved } } : {}),
     }))
 }
 
@@ -292,6 +294,7 @@ function asItems(v: unknown, accounts: Pick<Account, 'id' | 'kind'>[]): Expense[
         ...(typeof i.detail === 'string' && i.detail ? { detail: i.detail } : {}),
         cur: typeof i.cur === 'string' ? i.cur : 'RWF',
         at: typeof i.at === 'number' ? i.at : Date.now(),
+        ...(i.plan === true ? { plan: true } : {}),
       }
     })
 }

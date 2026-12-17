@@ -548,11 +548,11 @@ export function monthItems(items: Expense[], now: number = Date.now()): Expense[
 }
 
 /** Group expenses by day, newest first. */
-export function byDay(
-  items: Expense[],
+export function byDay<T extends { at: number }>(
+  items: T[],
   now: number = Date.now(),
-): { off: number; label: string; items: Expense[] }[] {
-  const map = new Map<number, Expense[]>()
+): { off: number; label: string; items: T[] }[] {
+  const map = new Map<number, T[]>()
   for (const i of items) {
     const off = dayOffset(i.at, now)
     const list = map.get(off)

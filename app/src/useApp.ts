@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   Account,
+  Checkup,
   Phase,
   User,
   ConfirmState,
@@ -1255,6 +1256,42 @@ export function useApp() {
     [fmtIn, showToast],
   )
 
+  /**
+   * Paid: the plan becomes an expense, recorded now in its own currency. It
+   * comes off the balance like any expense, stops being set aside, and
+   * shows in History with a Plan tag. Asked first, so a stray tap is safe.
+   */
+  const askPayPlan = useCallback(
+    (p: Plan) => {
+      setConfirm({
+        title: 'Paid ' + p.name + '?',
+        body: fmtIn(p.amt, p.cur) + ' comes off your balance and goes into History.',
+        cta: 'Paid',
+        yes: () => {
+          const paid: Expense = {
+            id: newId(),
+            amount: p.amt,
+            method: methods.includes('cash') ? 'cash' : (methods[0] ?? 'cash'),
+            note: p.name,
+            cur: p.cur,
+            at: Date.now(),
+            plan: true,
+          }
+          tomb.current.add(p.id)
+          setData((d) => ({
+            ...d,
+            items: [paid, ...d.items],
+            plans: d.plans.filter((x) => x.id !== p.id),
+            cleared: false,
+          }))
+          setPlanForm(null)
+          showToast(p.name + ' paid: ' + fmtIn(p.amt, p.cur) + ' off the balance.', 'ok')
+        },
+      })
+    },
+    [methods, fmtIn, showToast],
+  )
+
   const openIncomeForm = useCallback(
     (i?: Income) => {
       setPlanForm(null)
@@ -1407,9 +1444,30 @@ export function useApp() {
       return fail('bal' + accounts[0].id + '|' + accounts[0].curs[0], 'Enter at least one total.')
     }
     const now = Date.now()
+    // What the counted accounts hold, everyday and savings apart, kept so
+    // History can show the update and what the savings did.
+    const hand: Record<string, number> = {}
+    const saved: Record<string, number> = {}
+    const total: Record<string, number> = {}
+    for (const a of accounts) {
+      if (a.excluded) continue
+      for (const c of a.curs) {
+        const n = vals[a.id][c]
+        if (!n) continue
+        const into = a.savings ? saved : hand
+        into[c] = (into[c] ?? 0) + n
+        total[c] = (total[c] ?? 0) + n
+      }
+    }
+    const checkup: Checkup = { id: newId(), at: now, diff: {}, total, hand, saved }
 
     freeze('Saving balance', FREEZE.saveBalance, () => {
-      setData((d) => ({ ...d, balances: vals, balancesAt: now }))
+      setData((d) => ({
+        ...d,
+        balances: vals,
+        balancesAt: now,
+        checkups: [checkup, ...d.checkups],
+      }))
       setScreen('position')
       setBack('home')
       showToast('Balance updated.', 'ok')
@@ -2484,6 +2542,7 @@ export function useApp() {
     openPlanForm,
     savePlan,
     askDeletePlan,
+    askPayPlan,
     openIncomeForm,
     saveIncome,
     askDeleteIncome,

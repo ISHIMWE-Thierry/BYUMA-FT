@@ -5,7 +5,7 @@ import { dayStamp, owed, planTake, shortDate } from '../lib/calc'
 import { clean, groupTyped } from '../lib/money'
 import { convert } from '../lib/rates'
 import { ChevronRight, WarnIcon } from '../components/icons'
-import { ACCENT, DANGER, FormError, HideEye, LINE, VIOLET, pick } from '../components/ui'
+import { ACCENT, CurCode, DANGER, FormError, HideEye, LINE, VIOLET, pick } from '../components/ui'
 import { CurrencyTabs } from './Stats'
 import { INCOME } from './Home'
 import { IncomeFormBox, PlanFormBox, Switch } from './Money'
@@ -35,6 +35,8 @@ const KINDS: { k: AddKind; label: string }[] = [
  *   ＋ Add — a plan, expected income, money lent, a debt, or the safety net.
  *   Plans, Expected income, Money lent, Debts, Safety net — each shown once
  *   it has something in it; tap a row to change it, pay it back, or remove it.
+ *   A plan's Paid makes it an expense, off the balance and into History.
+ *   An open form is set apart from the row after it.
  */
 export function Position({ app }: { app: App }) {
   const { data, activeCur, balance, plansOff, safetyOff, debtsOff, spend } = app
@@ -214,32 +216,50 @@ export function Position({ app }: { app: App }) {
             <span className="section-total">{m(app.fmtIn(plansOff, activeCur))} set aside</span>
           </div>
           <div className="list-card">
-            {plans.map((p) => (
-              <div className="plan-item" key={p.id}>
-                <button
-                  type="button"
-                  className="fp-row fp-loan"
-                  aria-label={'Plan ' + p.name}
-                  onClick={() => editPlan(p)}
-                >
-                  <span
-                    className="prio-badge"
-                    style={{ color: PRIO_COLOR[p.prio], borderColor: PRIO_COLOR[p.prio] }}
-                  >
-                    P{p.prio}
-                  </span>
-                  <span className="plan-main">
-                    <span className="plan-name">{p.name}</span>
-                    <span className="plan-date">
-                      {p.date ? shortDate(p.date) + ' · ' : ''}
-                      {app.fmtIn(p.amt, p.cur)}
-                    </span>
-                  </span>
-                  <span className="fp-amt">{m(app.fmtIn(planTake(rates, p, activeCur), activeCur))}</span>
-                </button>
-                {app.planForm?.id === p.id && <PlanFormBox app={app} inCard />}
-              </div>
-            ))}
+            {plans.map((p) => {
+              const open = app.planForm?.id === p.id
+              return (
+                <div className={open ? 'plan-item is-open' : 'plan-item'} key={p.id}>
+                  <div className="fp-row">
+                    <button
+                      type="button"
+                      className="fp-loan fp-grow"
+                      aria-label={'Plan ' + p.name}
+                      aria-expanded={open}
+                      onClick={() => editPlan(p)}
+                    >
+                      <span
+                        className="prio-badge"
+                        style={{ color: PRIO_COLOR[p.prio], borderColor: PRIO_COLOR[p.prio] }}
+                      >
+                        P{p.prio}
+                      </span>
+                      <span className="plan-main">
+                        <span className="plan-name">{p.name}</span>
+                        <span className="plan-date">
+                          {p.date ? shortDate(p.date) + ' · ' : ''}
+                          {app.fmtIn(p.amt, p.cur)}
+                        </span>
+                      </span>
+                      <span className="fp-amt">
+                        {m(app.fmtIn(planTake(rates, p, activeCur), activeCur))}
+                      </span>
+                    </button>
+                    {/* Paid: it becomes an expense and comes off the balance. */}
+                    <button
+                      type="button"
+                      className="received-btn"
+                      style={{ background: ACCENT, color: '#fff', borderColor: ACCENT }}
+                      aria-label={'Paid ' + p.name}
+                      onClick={() => app.askPayPlan(p)}
+                    >
+                      Paid
+                    </button>
+                  </div>
+                  {open && <PlanFormBox app={app} inCard />}
+                </div>
+              )
+            })}
           </div>
         </>
       )}
@@ -253,7 +273,7 @@ export function Position({ app }: { app: App }) {
           </div>
           <div className="list-card">
             {incomes.map((i) => (
-              <div className="plan-item" key={i.id}>
+              <div className={app.incomeForm?.id === i.id ? 'plan-item is-open' : 'plan-item'} key={i.id}>
                 <div className="fp-row">
                   <button
                     type="button"
@@ -300,7 +320,7 @@ export function Position({ app }: { app: App }) {
             <span className="section-total">{m(app.fmtIn(safetyOff, activeCur))} held back</span>
           </div>
           <div className="list-card">
-            <div className="plan-item">
+            <div className={app.safetyForm && kind !== 'safety' ? 'plan-item is-open' : 'plan-item'}>
               <button
                 type="button"
                 className="fp-row fp-loan"
@@ -350,7 +370,7 @@ function LoanList({
           const acc = app.data.accounts.find((a) => a.id === l.accountId)
           const where = l.before ? '' : (l.owe ? 'into ' : 'from ') + (acc?.name ?? 'an account')
           return (
-            <div className="plan-item" key={l.id}>
+            <div className={app.repay?.loanId === l.id ? 'plan-item is-open' : 'plan-item'} key={l.id}>
               <button
                 type="button"
                 className="fp-row fp-loan"
@@ -402,7 +422,7 @@ function LoanBox({ app }: { app: App }) {
         style={{ borderColor: err('lperson') }}
       />
       <div className="money-row mt-9" style={{ marginBottom: 0, borderColor: err('lamt') }}>
-        <span className="money-code">{f.cur}</span>
+        <CurCode cur={f.cur} curs={app.selCurs} onPick={(c) => app.setLoanForm({ ...f, cur: c })} />
         <input
           className="money-input"
           type="text"
@@ -416,21 +436,6 @@ function LoanBox({ app }: { app: App }) {
           }}
         />
       </div>
-      {app.selCurs.length > 1 && (
-        <div className="pick-row" aria-label="Currency">
-          {app.selCurs.map((c) => (
-            <button
-              key={c}
-              type="button"
-              className="pick-chip"
-              style={pick(c === f.cur, '#faf9fc', '#4b4f5e')}
-              onClick={() => app.setLoanForm({ ...f, cur: c })}
-            >
-              {c}
-            </button>
-          ))}
-        </div>
-      )}
       {accounts.length > 1 && (
         <>
           <div className="fp-from">{owe ? 'Into' : 'From'}</div>
@@ -539,7 +544,7 @@ function SafetyBox({ app, inCard }: { app: App; inCard?: boolean }) {
         className="money-row"
         style={{ marginBottom: 0, borderColor: app.errField === 'safety' ? DANGER : LINE }}
       >
-        <span className="money-code">{f.cur}</span>
+        <CurCode cur={f.cur} curs={app.selCurs} onPick={(c) => app.setSafetyForm({ cur: c })} />
         <input
           className="money-input"
           type="text"
@@ -551,21 +556,6 @@ function SafetyBox({ app, inCard }: { app: App; inCard?: boolean }) {
           onChange={(e) => app.editSafety(e.target.value)}
         />
       </div>
-      {app.selCurs.length > 1 && (
-        <div className="pick-row">
-          {app.selCurs.map((c) => (
-            <button
-              key={c}
-              type="button"
-              className="pick-chip"
-              style={pick(c === f.cur, '#faf9fc', '#4b4f5e')}
-              onClick={() => app.setSafetyForm({ cur: c })}
-            >
-              {c}
-            </button>
-          ))}
-        </div>
-      )}
       <div className="helper" style={{ marginTop: 8 }}>
         70% of it is kept off spendable.
       </div>
