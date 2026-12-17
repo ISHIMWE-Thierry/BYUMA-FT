@@ -120,7 +120,7 @@ for (const device of DEVICES) {
 
   // 1.3 Nothing recorded yet — the empty state lives on its own tab now
   await page.click('.tab >> text="History"')
-  await page.waitForSelector('text=No expenses yet', { timeout: 8000 })
+  await page.waitForSelector('text=Nothing here yet', { timeout: 8000 })
   await page.waitForTimeout(400)
   await shoot(page, device, '1.3-empty')
   await page.click('.tab >> text="Home"')
@@ -199,7 +199,7 @@ for (const device of DEVICES) {
   await page.click('.tab >> text="History"')
   await page.waitForSelector('.tl-row')
   await shoot(page, device, '2.4-history')
-  await page.click('.tl-row')
+  await page.click('.tl-row:not(.tl-row-static)')
   await page.waitForSelector('.editor')
   await shoot(page, device, '2.4-history-editor')
   await page.click('.editor-cancel')
@@ -260,6 +260,10 @@ for (const device of DEVICES) {
   await page.click('button[aria-label="Plan Rent"]')
   await page.waitForSelector('.plan-item .mini-form')
   await shoot(page, device, '3.3-plan-edit')
+  // The whole open form, and the space between it and the row after.
+  await page.evaluate(() => document.querySelector('.plan-item.is-open .form-actions').scrollIntoView({ block: 'center' }))
+  await page.waitForTimeout(250)
+  await shoot(page, device, '3.3-plan-edit-form')
   await page.click('button[aria-label="Plan Rent"]')  // tapping the row again folds it
   await page.evaluate(() => document.querySelector('.scroll').scrollTo(0, 0))
   await page.waitForTimeout(300)
@@ -291,6 +295,13 @@ for (const device of DEVICES) {
   await page.waitForTimeout(250)
   await shoot(page, device, '3.6-finances-bottom')
   await page.evaluate(() => document.querySelector('.scroll').scrollTo(0, 0))
+  // History holds the loan and the debt too, beside the expenses.
+  await page.click('.tab >> text="History"')
+  await page.waitForSelector('.tl-note >> text=Borrowed from Mugisha')
+  await page.waitForTimeout(300)
+  await shoot(page, device, '3.7-history-everything')
+  await page.click('.tab >> text="Finances"')
+  await page.waitForSelector('text=What you have')
 
   // Analytics with some history: overview, breakdowns, months, phases
   await page.click('.tab >> text="Analytics"')

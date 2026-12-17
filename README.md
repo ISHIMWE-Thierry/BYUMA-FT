@@ -161,8 +161,11 @@ day-by-day strip.
 3. **Plans**, **Expected income**, **Money lent**, **Debts**, **Safety
    net** — each appears once it has something in it. Tap a plan, an income
    or the safety net to change or remove it; **Received** puts an income in
-   the balance. Tap a loan or a debt when money is paid back, in part or
-   all (leave the amount empty for all of it).
+   the balance, and **Paid** marks a plan done. Tap a loan or a debt when
+   money is paid back, in part or all (leave the amount empty for all of
+   it). A form opens under its own row, which is tinted while it is open,
+   with a gap before the next row. In any amount field, tap the currency
+   code (RWF ⌄) to choose another.
 
 **Money lent and debts.** Lent money leaves the account it came from and
 the total at once, and is never counted as spending; it comes back as it
@@ -209,6 +212,12 @@ you like, a date:
 - **P1 — certain.** All of its amount is set aside.
 - **P2 — likely.** Half is set aside.
 - **P3 — loose.** A fifth is set aside.
+
+When a plan happens, tap **Paid** on its row. It becomes an expense,
+recorded today in its own currency: the money comes off the balance, the
+plan leaves the list, and the payment shows in History with a **Plan**
+tag. Spendable stays where it was, because that money was already set
+aside.
 
 The **Safety net** (＋ Add → Safety net) is the money you want to remain
 with if every plan happened and the musts were done. **70% of it** is held
@@ -510,9 +519,14 @@ A phase is a stretch of days with a name — a trip, your months in Rwanda,
 a semester. There is one version of the app and phases are part of it;
 the old Pro switch is gone.
 
-**History is everything, by month and day.** Each month carries its
-total, each day its own, newest first. Tap an expense to change it; the
-cross deletes it, after asking.
+**History is everything, by month and day**, newest first. Every way
+money moved is there: expenses (a paid plan carries a **Plan** tag),
+income received, money lent and borrowed, what was paid back, each
+**Balance updated**, and what your **Savings** did at that update (put in
+or taken out). Rows start at the page margin, without a timeline rail.
+Each month and day shows what was spent. Tap an expense to change it;
+the cross deletes it, after asking. Everything else is changed on
+Finances, where it lives.
 
 **Phases sit in the strip along the top**, led by **＋**. Tap ＋, give it
 a name, and **Start it**: from then on everything you record falls into

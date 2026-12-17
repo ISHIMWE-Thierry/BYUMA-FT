@@ -4,7 +4,7 @@ import type { Account, Income, Method, Plan, Prio } from '../types'
 import { dueWord, shortDate } from '../lib/calc'
 import { clean, groupTyped, MINUS } from '../lib/money'
 import { convert } from '../lib/rates'
-import { DANGER, FormError, LINE, pick } from '../components/ui'
+import { CurCode, DANGER, FormError, LINE, pick } from '../components/ui'
 import { ACCENT } from '../components/ui'
 import { CrossIcon, InfoIcon, MICON } from '../components/icons'
 
@@ -183,7 +183,7 @@ function BalAccount({ app, a }: { app: App; a: Account }) {
     'tap to change',
   ].filter(Boolean)
   return (
-    <div className="plan-item">
+    <div className={form && form.id === a.id ? 'plan-item is-open' : 'plan-item'}>
       <div className="bal-line">
         <span className="acc-tile">
           <Icon />
@@ -320,34 +320,6 @@ export function Balance({ app }: { app: App }) {
   )
 }
 
-/** Currency chips inside a form — only shown when there is a choice. */
-function CurPick({
-  curs,
-  value,
-  onPick,
-}: {
-  curs: string[]
-  value: string
-  onPick: (c: string) => void
-}) {
-  if (curs.length < 2) return null
-  return (
-    <div className="pick-row">
-      {curs.map((c) => (
-        <button
-          key={c}
-          type="button"
-          className="pick-chip"
-          style={pick(c === value, '#faf9fc', '#4b4f5e')}
-          onClick={() => onPick(c)}
-        >
-          {c}
-        </button>
-      ))}
-    </div>
-  )
-}
-
 /**
  * A section's one-line header: the label, an (i) that folds a short
  * explanation in and out, and the section's own total on the right.
@@ -433,7 +405,7 @@ export function PlanFormBox({ app, inCard }: { app: App; inCard?: boolean }) {
         style={{ borderColor: border(app, 'pname') }}
       />
       <div className="money-row mt-9" style={{ borderColor: border(app, 'pamt') }}>
-        <span className="money-code">{pf.cur}</span>
+        <CurCode cur={pf.cur} curs={app.selCurs} onPick={(c) => app.setPlanForm({ ...pf, cur: c })} />
         <input
           className="money-input"
           type="text"
@@ -447,7 +419,6 @@ export function PlanFormBox({ app, inCard }: { app: App; inCard?: boolean }) {
           }}
         />
       </div>
-      <CurPick curs={app.selCurs} value={pf.cur} onPick={(c) => app.setPlanForm({ ...pf, cur: c })} />
 
       <div className="prio-seg">
         {PRIO_WORDS.map(({ p, word }) => (
@@ -517,7 +488,7 @@ export function IncomeFormBox({ app, inCard }: { app: App; inCard?: boolean }) {
         style={{ borderColor: border(app, 'iname') }}
       />
       <div className="money-row mt-9" style={{ borderColor: border(app, 'iamt') }}>
-        <span className="money-code">{inf.cur}</span>
+        <CurCode cur={inf.cur} curs={app.selCurs} onPick={(c) => app.setIncomeForm({ ...inf, cur: c })} />
         <input
           className="money-input"
           type="text"
@@ -531,7 +502,6 @@ export function IncomeFormBox({ app, inCard }: { app: App; inCard?: boolean }) {
           }}
         />
       </div>
-      <CurPick curs={app.selCurs} value={inf.cur} onPick={(c) => app.setIncomeForm({ ...inf, cur: c })} />
       <DateRow value={inf.date} onChange={(v) => app.setIncomeForm({ ...inf, date: v })} />
 
       <div className="count-row">
@@ -621,7 +591,7 @@ export function PlansScreen({ app }: { app: App }) {
       {plans.length > 0 && (
         <div className="list-card">
           {plans.map((p) => (
-            <div className="plan-item" key={p.id}>
+            <div className={pf && pf.id === p.id ? 'plan-item is-open' : 'plan-item'} key={p.id}>
               <div className="plan-row" onClick={() => app.openPlanForm(p)}>
                 <span
                   className="prio-badge"
@@ -641,6 +611,18 @@ export function PlansScreen({ app }: { app: App }) {
                   )}
                 </span>
                 <span className="plan-amt">{app.fmtIn(p.amt, p.cur)}</span>
+                <button
+                  type="button"
+                  className="received-btn"
+                  style={{ background: ACCENT, color: '#fff' }}
+                  aria-label={'Paid ' + p.name}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    app.askPayPlan(p)
+                  }}
+                >
+                  Paid
+                </button>
                 <button
                   type="button"
                   className="x-btn"
@@ -678,7 +660,7 @@ export function PlansScreen({ app }: { app: App }) {
         className="money-row"
         style={{ marginBottom: 0, borderColor: border(app, 'safety') }}
       >
-        <span className="money-code">{data.safety.cur}</span>
+        <CurCode cur={data.safety.cur} curs={selCurs} onPick={app.setSafetyCur} />
         <input
           className="money-input"
           type="text"
@@ -689,7 +671,6 @@ export function PlansScreen({ app }: { app: App }) {
           onChange={(e) => app.editSafety(e.target.value)}
         />
       </div>
-      <CurPick curs={selCurs} value={data.safety.cur} onPick={app.setSafetyCur} />
       <FormError message={app.errField === 'safety' ? app.formError : ''} />
       {(safetyDirty || data.safety.amt > 0) && (
         <div className="safety-actions">
@@ -722,7 +703,7 @@ export function PlansScreen({ app }: { app: App }) {
       {incomes.length > 0 && (
         <div className="list-card">
           {incomes.map((i) => (
-            <div className="plan-item" key={i.id}>
+            <div className={inf && inf.id === i.id ? 'plan-item is-open' : 'plan-item'} key={i.id}>
               <div
                 className="plan-row"
                 style={{ opacity: i.receivedAt ? 0.6 : 1 }}

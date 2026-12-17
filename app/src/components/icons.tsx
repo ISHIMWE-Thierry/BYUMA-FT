@@ -284,3 +284,59 @@ export const WalletIcon = ({ on = false }) => (
     <path d="M18.4 11h-3.2a1.4 1.4 0 0 0 0 2.8h3.2" />
   </svg>
 )
+
+/** A small down chevron: this opens a choice. */
+export const ChevronDown = ({ size = 11 }) => (
+  <svg
+    width={size} height={size} viewBox="0 0 14 14" fill="none" stroke="currentColor"
+    strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"
+  >
+    <path d="M2.5 5.5 7 10l4.5-4.5" />
+  </svg>
+)
+
+/* ---------------- history ----------------
+   One small glyph for each kind of money movement that is not an expense. */
+
+/** Money leaving: lent out, or a debt paid back. */
+export const OutIcon = () => (
+  <svg
+    width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+    strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"
+  >
+    <path d="M6 14 14 6M7.5 6H14v6.5" />
+  </svg>
+)
+
+/** Money arriving from a person: borrowed, or a loan paid back. */
+export const BackIcon = () => (
+  <svg
+    width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+    strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"
+  >
+    <path d="M14 6 6 14M12.5 14H6V7.5" />
+  </svg>
+)
+
+/** The balance entered again. */
+export const SyncIcon = () => (
+  <svg
+    width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+    strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"
+  >
+    <path d="M15.5 8A5.8 5.8 0 0 0 5 6.2M4.5 12A5.8 5.8 0 0 0 15 13.8" />
+    <path d="M5 3v3.2h3.2M15 17v-3.2h-3.2" />
+  </svg>
+)
+
+/** Savings: a box money is kept in. */
+export const SafeIcon = () => (
+  <svg
+    width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+    strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"
+  >
+    <rect x="3.5" y="4.5" width="13" height="11" rx="2" />
+    <circle cx="10" cy="10" r="2.3" />
+    <path d="M6 15.5v1.5M14 15.5v1.5" />
+  </svg>
+)

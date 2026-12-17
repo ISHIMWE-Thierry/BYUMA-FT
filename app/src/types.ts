@@ -84,6 +84,8 @@ export interface Expense {
   cur: string
   /** Real timestamp. The day grouping on the timeline is derived from this. */
   at: number
+  /** Paid from a plan: the plan became this expense when marked paid. */
+  plan?: boolean
 }
 
 /** How hard a plan is committed. P1 is certain, P2 likely, P3 loose. */
@@ -131,6 +133,14 @@ export interface Checkup {
   at: number
   diff: Record<string, number>
   total: Record<string, number>
+  /**
+   * Per currency, what the everyday accounts and the savings accounts held
+   * when the balance was entered. Only updates made since History shows
+   * them carry these; History shows those as "Balance updated" and, when
+   * the savings moved, as savings put in or taken out.
+   */
+  hand?: Record<string, number>
+  saved?: Record<string, number>
 }
 
 /** The three hide flags are independent: each figure keeps its own eye. */

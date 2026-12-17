@@ -3,6 +3,7 @@ import type { ConfirmState, ToastState } from '../types'
 import {
   AddIcon,
   ChartIcon,
+  ChevronDown,
   ChevronLeft,
   HistoryIcon,
   ErrorIcon,
@@ -336,4 +337,35 @@ export function pick(on: boolean, off = '#fff', offFg = '#14161f') {
   return on
     ? { background: ACCENT, color: '#fff', borderColor: ACCENT }
     : { background: off, color: offFg, borderColor: LINE }
+}
+
+/**
+ * The currency at the start of an amount field. With more than one to
+ * choose from it is the picker itself: tap the code, choose another. A
+ * native select sits over it, so the phone's own list opens.
+ */
+export function CurCode({
+  cur,
+  curs,
+  onPick,
+}: {
+  cur: string
+  curs: string[]
+  onPick: (c: string) => void
+}) {
+  const options = curs.includes(cur) ? curs : [cur, ...curs]
+  if (options.length < 2) return <span className="money-code">{cur}</span>
+  return (
+    <label className="money-code cur-pick">
+      {cur}
+      <ChevronDown />
+      <select aria-label="Currency" value={cur} onChange={(e) => onPick(e.target.value)}>
+        {options.map((c) => (
+          <option key={c} value={c}>
+            {c}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
 }

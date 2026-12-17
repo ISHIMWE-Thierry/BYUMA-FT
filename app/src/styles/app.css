@@ -472,27 +472,7 @@
 
 .tl-group {
   position: relative;
-  padding-left: 26px;
   padding-bottom: 22px;
-}
-
-.tl-rule {
-  position: absolute;
-  left: 4px;
-  top: 16px;
-  bottom: 0;
-  width: 1px;
-  background: rgba(20, 22, 31, 0.1);
-}
-
-.tl-dot {
-  position: absolute;
-  left: 0;
-  top: 5px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  box-shadow: 0 0 0 4px var(--canvas);
 }
 
 .tl-head {
@@ -547,7 +527,53 @@
 }
 
 .tl-amount {
+  flex: none;
   font: 500 14.5px/1 var(--font-text);
+}
+
+/* Rows in a day's card; an open editor is set apart from the next row. */
+.tl-item + .tl-item {
+  border-top: 1px solid rgba(20, 22, 31, 0.055);
+}
+
+/* A row with a line under its title: money that moved without being spent. */
+.tl-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tl-main .tl-note {
+  flex: none;
+  white-space: normal;
+}
+
+.tl-sub {
+  font: 400 12px/1.2 var(--font-text);
+  color: var(--muted);
+}
+
+.tl-row-static {
+  cursor: default;
+}
+
+/* Where the cross sits on an expense, so the amounts line up. */
+.x-space {
+  width: 24px;
+  flex: none;
+}
+
+/* A paid plan, among the expenses. */
+.tl-tag {
+  margin-left: 8px;
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: rgba(59, 69, 201, 0.1);
+  color: var(--accent, #3b45c9);
+  font: 500 11px/1 var(--font-text);
+  vertical-align: 1px;
 }
 
 .x-btn {
@@ -4039,3 +4065,47 @@
   flex-wrap: wrap;
 }
 
+
+/* ==================================================================
+   Editing in place: the open row is tinted, and set apart from the row
+   after it by a band of the page, so it is clear where the form ends.
+================================================================== */
+.plan-item.is-open,
+.tl-item.is-open {
+  background: rgba(59, 69, 201, 0.035);
+}
+
+.plan-item.is-open + .plan-item,
+.tl-item.is-open + .tl-item {
+  border-top: 12px solid var(--canvas);
+}
+
+/* The currency at the start of an amount: tap it to choose another. */
+.cur-pick {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: -8px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: rgba(59, 69, 201, 0.08);
+  color: var(--accent, #3b45c9);
+  cursor: pointer;
+}
+
+.cur-pick svg {
+  flex: none;
+}
+
+.cur-pick select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  border: 0;
+  font-size: 16px;
+  cursor: pointer;
+  appearance: none;
+}
