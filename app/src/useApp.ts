@@ -51,6 +51,8 @@ import { askPeriodicChecks, askToRemind, handToWorker, nudgeWorker, remindNow } 
 import { deleteCloud, loadCloud, localDataFor, saveCloud } from './lib/cloud'
 import {
   clearSnapshot,
+  introSeen,
+  markIntroSeen,
   markSignedOut,
   readSnapshot,
   wasSignedOut,
@@ -262,7 +264,8 @@ function bootFromPhone(): Boot {
     user: null,
     data: freshData(),
     ready: false,
-    screen: 'signup',
+    // Someone new to the app meets the intro before any account is asked for.
+    screen: introSeen() ? 'signup' : 'tour',
     base: 0,
     pending: false,
     deleted: [],
@@ -282,7 +285,7 @@ function bootFromPhone(): Boot {
       deleted: snap.meta.deleted,
     }
   }
-  if (wasSignedOut()) return { ...blank, ready: true, screen: 'signin' }
+  if (wasSignedOut()) return { ...blank, ready: true, screen: introSeen() ? 'signin' : 'tour' }
   return blank
 }
 
@@ -580,6 +583,12 @@ export function useApp() {
         // failing to open; the first save carries whatever is recorded up.
         d = freshData()
       }
+      // Someone who went through the intro before signing up has seen the
+      // tour already; it is not shown to them a second time.
+      if (!d.settings.seenTour && introSeen()) {
+        d = { ...d, settings: { ...d.settings, seenTour: true } }
+      }
+      markIntroSeen()
       forget()
       base.current = stamp
       justLoaded.current = true
@@ -621,6 +630,7 @@ export function useApp() {
         clearSnapshot()
         markSignedOut(true)
         forget()
+        const wasIn = !!userRef.current
         if (userRef.current) {
           userRef.current = null
           setUser(null)
@@ -628,7 +638,8 @@ export function useApp() {
           setData(freshData())
         }
         setSynced(false)
-        setScreen((s) => (SIGNED_OUT.includes(s) ? s : 'signin'))
+        // The intro, shown before any account, stays where it is.
+        setScreen((s) => (SIGNED_OUT.includes(s) || (s === 'tour' && !wasIn) ? s : 'signin'))
         setReady(true)
         return
       }
@@ -816,6 +827,11 @@ export function useApp() {
     if (incomeForm) {
       setIncomeForm(null)
       return true
+    }
+    if (screen === 'tour') {
+      // Back skips the tour, as Skip does.
+      finishTour()
+      return false
     }
     if (ROOTS.includes(screen)) return false
     const dest = screen === 'stats' || screen === 'profile' ? 'home' : back
@@ -2350,6 +2366,12 @@ export function useApp() {
 
   /** The tour is done with, by Start or by Skip; it does not come back. */
   const finishTour = useCallback(() => {
+    markIntroSeen()
+    if (!userRef.current) {
+      // The intro before any account: on to making one.
+      setScreen('signup')
+      return
+    }
     setData((d) => ({ ...d, settings: { ...d.settings, seenTour: true } }))
     setScreen('home')
     setBack('home')

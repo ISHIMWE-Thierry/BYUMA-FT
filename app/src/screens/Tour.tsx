@@ -3,7 +3,8 @@ import type { App } from '../useApp'
 import { ACCENT, DANGER, VIOLET } from '../components/ui'
 
 /**
- * The first-run tour, shown once after the first sign-in. Each slide's picture
+ * The first-run tour, shown once to someone new — before they make an account,
+ * or after the first sign-in on a phone that has not shown it. Each slide's picture
  * is a working miniature of the real screen it explains — the same cards,
  * pills and serif figures the app is made of — so nothing here has to be
  * unlearned. Swipe or tap Next; Skip is always one tap away, and the
@@ -24,8 +25,8 @@ const SLIDES = [
     body: 'Set money aside for things coming up, and keep a safety net. What is left is what you can freely spend.',
   },
   {
-    title: 'Yours, on this phone.',
-    body: 'Everything stays on your phone. It works without internet, and your fingerprint or PIN signs you in.',
+    title: 'Only yours.',
+    body: 'Your money is kept in your own account. It works without internet, and your fingerprint or PIN can lock it.',
   },
 ]
 
@@ -188,7 +189,7 @@ export function Tour({ app }: { app: App }) {
           style={{ background: ACCENT }}
           onClick={next}
         >
-          {last ? 'Start' : 'Next'}
+          {last ? (app.user ? 'Start' : 'Get started') : 'Next'}
         </button>
       </div>
     </div>

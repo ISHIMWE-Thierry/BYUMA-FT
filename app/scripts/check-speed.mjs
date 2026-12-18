@@ -56,14 +56,14 @@ await ctx.route('https://apis.google.com/**', async (route) => {
 
 const setup = await ctx.newPage()
 await setup.goto(BASE, { waitUntil: 'domcontentloaded' })
+await setup.waitForSelector('.tour-slide', { timeout: 30000 })
+await setup.click('text=Skip')
 await setup.waitForSelector('text=Track what you spend.', { timeout: 30000 })
 await setup.click('text=Use email instead')
 await setup.fill('input[placeholder="Name"]', 'Thierry')
 await setup.fill('input[placeholder="Email"]', 'speed@example.com')
 await setup.fill('input[placeholder="Password"]', 'ubuzima2026')
 await setup.click('text=Create account')
-await setup.waitForSelector('.tour-slide', { timeout: 30000 })
-await setup.click('text=Skip')
 await setup.waitForSelector('.amount-display', { timeout: 15000 })
 for (const amount of ['2400', '12500', '850']) {
   await setup.click('.amount-display')

@@ -139,3 +139,24 @@ export function wasSignedOut(): boolean {
     return false
   }
 }
+
+// Set once the intro has been shown on this phone, before any account. It
+// outlives sign-outs: the intro is for someone new to the app, not new to
+// this session.
+const K_INTRO = 'byuma.intro.v1'
+
+export function markIntroSeen(): void {
+  try {
+    localStorage.setItem(K_INTRO, '1')
+  } catch {
+    /* ignore */
+  }
+}
+
+export function introSeen(): boolean {
+  try {
+    return localStorage.getItem(K_INTRO) === '1'
+  } catch {
+    return false
+  }
+}
