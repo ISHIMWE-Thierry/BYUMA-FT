@@ -94,7 +94,20 @@ for (const device of DEVICES) {
   await page.evaluate(() => localStorage.clear())
   await page.reload({ waitUntil: 'domcontentloaded' })
 
-  // 1.1 Sign up
+  // 1.1 The intro, before any account: first slide, one Next, the last
+  // slide's Get started, then sign-up
+  await page.waitForSelector('.tour-slide', { timeout: 8000 })
+  await page.waitForTimeout(700)
+  await shoot(page, device, '1.0-intro')
+  await page.click('text=Next')
+  await page.waitForTimeout(600)
+  await shoot(page, device, '1.0-intro-2')
+  for (let k = 0; k < 2; k++) {
+    await page.click('text=Next')
+    await page.waitForTimeout(600)
+  }
+  await shoot(page, device, '1.0-intro-last')
+  await page.click('text=Get started')
   await page.waitForSelector('text=Track what you spend.')
   await shoot(page, device, '1.1-signup')
 
@@ -104,15 +117,7 @@ for (const device of DEVICES) {
   await page.fill('input[placeholder="Password"]', 'ubuzima2026')
   await page.click('text=Create account')
 
-  // 1.2 The first-run tour: first slide, one Next, then Skip out
-  await page.waitForSelector('.tour-slide', { timeout: 8000 })
-  await page.waitForTimeout(700)
-  await shoot(page, device, '1.2-tour')
-  await page.click('text=Next')
-  await page.waitForTimeout(600)
-  await shoot(page, device, '1.2-tour-2')
-  await page.click('text=Skip')
-
+  // The intro was the tour, so a new account goes straight to the money.
   // The recorder is where a fresh account lands.
   await page.waitForSelector('.tabbar', { timeout: 8000 })
   await page.waitForTimeout(400)

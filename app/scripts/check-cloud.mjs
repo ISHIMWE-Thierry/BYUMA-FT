@@ -49,11 +49,18 @@ async function phone() {
   return { ctx, page }
 }
 
-async function signUp(page, name, email, pass) {
-  await page.goto(BASE, { waitUntil: 'domcontentloaded' })
+/** Someone new meets the intro before any account; Skip goes on to sign-up. */
+async function pastIntro(page) {
+  await page.waitForSelector('.tour-slide', { timeout: 15000 })
+  await page.click('text=Skip')
   await page.waitForSelector('text=Track what you spend.')
+}
+
+async function signUp(page, name, email, pass, intro = pastIntro) {
+  await page.goto(BASE, { waitUntil: 'domcontentloaded' })
+  await intro(page)
   await page.click('text=Use email instead')
-await page.fill('input[placeholder="Name"]', name)
+  await page.fill('input[placeholder="Name"]', name)
   await page.fill('input[placeholder="Email"]', email)
   await page.fill('input[placeholder="Password"]', pass)
   await page.click('text=Create account')
@@ -114,11 +121,20 @@ async function savedAmounts(uid) {
 
 console.log('\n1. Sign up, record, and reach Firestore')
 const alice = await phone()
-await signUp(alice.page, 'Thierry', 'thierry@example.com', 'ubuzima2026')
-await alice.page.waitForSelector('.tour-slide', { timeout: 15000 })
-check('a new account lands in the tour', true)
-await alice.page.click('text=Skip')
-await alice.page.waitForSelector('.amount-display', { timeout: 10000 })
+// Alice walks the whole intro, to its last button.
+await signUp(alice.page, 'Thierry', 'thierry@example.com', 'ubuzima2026', async (page) => {
+  await page.waitForSelector('.tour-slide', { timeout: 15000 })
+  check('someone new meets the intro before signing up', (await page.locator('text=Track what you spend.').count()) === 0)
+  for (let k = 0; k < 3; k++) {
+    await page.click('text=Next')
+    await page.waitForTimeout(500)
+  }
+  await page.click('text=Get started')
+  await page.waitForSelector('text=Track what you spend.')
+  check('Get started leads on to sign-up', true)
+})
+await alice.page.waitForSelector('.amount-display', { timeout: 15000 })
+check('the tour is not shown a second time after signing up', (await alice.page.locator('.tour-slide').count()) === 0)
 await record(alice.page, '2400', 'Bank', 'Groceries')
 await record(alice.page, '12500', 'Bank')
 // The save is debounced; give it room to land.
@@ -139,7 +155,7 @@ check('the amounts are right', JSON.stringify(amounts) === '[2400,12500]', amoun
 console.log('\n2. The same account on a different phone')
 const bob = await phone()
 await bob.page.goto(BASE, { waitUntil: 'domcontentloaded' })
-await bob.page.waitForSelector('text=Track what you spend.')
+await pastIntro(bob.page)
 await bob.page.click('text=Sign in')
 await bob.page.waitForSelector('text=Welcome back.')
 await bob.page.click('text=Use email instead')
@@ -714,8 +730,6 @@ console.log('\n7. Opening from the phone’s own copy')
 // A person of their own, so nothing here moves the figures checked above.
 const carol = await phone()
 await signUp(carol.page, 'Merge', 'merge@example.com', 'ubuzima2026')
-await carol.page.waitForSelector('.tour-slide', { timeout: 15000 })
-await carol.page.click('text=Skip')
 await carol.page.waitForSelector('.amount-display', { timeout: 10000 })
 await record(carol.page, '1000', 'Cash')
 await carol.page.waitForTimeout(2000)
@@ -751,7 +765,7 @@ await carol.ctx.setOffline(false)
 // records before the server has answered. Neither expense may be lost.
 const dave = await phone()
 await dave.page.goto(BASE, { waitUntil: 'domcontentloaded' })
-await dave.page.waitForSelector('text=Track what you spend.')
+await pastIntro(dave.page)
 await dave.page.click('text=Sign in')
 await dave.page.click('text=Use email instead')
 await dave.page.fill('input[placeholder="Email"]', 'merge@example.com')

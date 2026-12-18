@@ -290,8 +290,10 @@ already had an account with the same email and a password, Google signs
 you into that same account rather than making a second one. Email and
 password sit behind **Use email instead**.
 
-**The quick tour** opens once, right after your first sign-in — by
-whichever door you came in — and then stays out of the way.
+**The quick tour** greets someone new before any account is asked for:
+four slides, then **Get started** (or **Skip**) leads on to sign-up, and it
+is not shown again after signing up. A phone that never showed it — someone
+who signed up elsewhere — shows it once after the first sign-in instead.
 
 **Your password.** What you set when you created the account. The eye at the
 right of any password box shows what you have typed, so you are never
@@ -619,7 +621,7 @@ Two smaller adjustments you asked for during the build:
 - Editing an expense offers a **Details** line for clarification. It lives
   only inside the editor — the list stays as clean as the design drew it.
 - Every amount field groups thousands with commas as you type.
-- A short **first-run tour** appears once, right after sign-up: four
+- A short **first-run tour** appears once, before sign-up: four
   swipeable slides whose pictures are working miniatures of the app's own
   cards. Skippable, and it holds still for phones that ask for reduced
   motion.
