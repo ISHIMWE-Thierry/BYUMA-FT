@@ -60,8 +60,15 @@ import {
   writeSnapshotMeta,
 } from './lib/snapshot'
 import { reconcile, type CloudCopy } from './lib/sync'
+import { isSample, sampleData, sampleUrl, SAMPLE_USER } from './lib/sample'
 // Only the type: the Firebase code itself arrives through live().
 import type { User as FbUser } from 'firebase/auth'
+
+/**
+ * Opened with ?sample: made-up data for screenshots. The account is never
+ * touched — Firebase is not started, and nothing is saved anywhere.
+ */
+const SAMPLE = isSample()
 
 /** How long each consequential action holds the freeze, from the spec. */
 const FREEZE = {
@@ -269,6 +276,9 @@ function bootFromPhone(): Boot {
     base: 0,
     pending: false,
     deleted: [],
+  }
+  if (SAMPLE) {
+    return { ...blank, user: SAMPLE_USER, data: sampleData(), ready: true, screen: 'home' }
   }
   if (!isConfigured) return blank
   const snap = readSnapshot()
@@ -482,6 +492,7 @@ export function useApp() {
 
   /** Send the whole of it up. Once the server confirms, it is no longer pending. */
   const saveNow = useCallback((uid: string, d: UserData) => {
+    if (SAMPLE) return
     const version = edits.current
     lastSent.current = version
     void saveCloud(uid, d)
@@ -511,7 +522,7 @@ export function useApp() {
    */
   const pull = useCallback(
     async (uid: string) => {
-      if (pulling.current) return
+      if (pulling.current || SAMPLE) return
       pulling.current = true
       try {
         let got: CloudCopy | null
@@ -661,6 +672,7 @@ export function useApp() {
   )
 
   useEffect(() => {
+    if (SAMPLE) return
     if (!isConfigured) {
       // The Firebase keys have not been filled in. Say so on the error
       // screen rather than failing silently at the first sign-in.
@@ -718,7 +730,7 @@ export function useApp() {
 
   // The phone's own copy, kept in step, so the next opening is instant.
   useEffect(() => {
-    if (!ready || !user) return
+    if (!ready || !user || SAMPLE) return
     writeSnapshot(user, data, {
       base: base.current,
       pending: dirty.current,
@@ -963,6 +975,15 @@ export function useApp() {
         }),
     })
   }, [freeze, resetForms, showToast])
+
+  /* ---------------- sample data, for screenshots ---------------- */
+
+  const openSample = useCallback(() => location.assign(sampleUrl(true)), [])
+  const leaveSample = useCallback(() => location.replace(sampleUrl(false)), [])
+  const sampleOnly = useCallback(async () => {
+    showToast('This is sample data. Nothing here is saved.', 'ok')
+    setScreen((s) => (s === 'name' || s === 'email' || s === 'password' ? 'profile' : s))
+  }, [showToast])
 
   /* ---------------- unlocking with the phone ---------------- */
 
@@ -2428,7 +2449,7 @@ export function useApp() {
   // Whatever is due goes to the worker as it changes, and is shown right
   // away when the app is open or comes back to the front.
   useEffect(() => {
-    if (!ready || !user || !data.settings.remind) return
+    if (!ready || !user || !data.settings.remind || SAMPLE) return
     void handToWorker(due)
     const check = () => {
       if (document.visibilityState !== 'visible') return
@@ -2633,6 +2654,20 @@ export function useApp() {
     setMainCur,
     retry,
     showToast,
+    sample: SAMPLE,
+    openSample,
+    // With sample data on screen, what would reach the account only says so.
+    ...(SAMPLE
+      ? {
+          saveName: sampleOnly,
+          saveEmail: sampleOnly,
+          savePassword: sampleOnly,
+          askDeleteAccount: sampleOnly,
+          enablePhoneUnlock: sampleOnly,
+          toggleRemind: sampleOnly,
+          askSignOut: leaveSample,
+        }
+      : {}),
   }
 }
 

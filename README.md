@@ -358,6 +358,15 @@ Three things to know:
 - **Signing out removes the phone's copy.** The next person to open the
   app on that phone sees the sign-in screen, not your money.
 
+**Sample data, for screenshots.** Profile → **Show sample data** fills the
+app with a made-up month: accounts, plans, incomes, a loan, phases and
+expenses, dated back from today. Nothing there is saved, to the server or
+to the phone, and anything that would reach the account (your name, email,
+password, deleting the account) only says so. **Leave sample data**, where
+Sign out normally is, brings your own account back as it was. The same
+thing opens from the address with `?sample` on the end, with no account
+needed.
+
 ---
 
 ## 5. Connecting the app to Firebase
@@ -721,6 +730,7 @@ app/src/
   lib/passkey.ts    unlocking with the phone's own fingerprint/face/PIN
   lib/remind.ts     reminders: asking, showing, handing the list to the worker
   lib/storage.ts    the shape of a save, and reading an older one
+  lib/sample.ts     the made-up month behind ?sample, for screenshots
   sw.ts             the service worker: the saved copy of the app, reminders while closed
   useApp.ts         all state and every action
   screens/          one file per group of screens
@@ -732,6 +742,7 @@ app/scripts/
   check-firebase.mjs    is the real project ready? (no emulator needed)
   check-live.mjs        the browser flow against the real project
   check-cloud.mjs       drives the app against the emulators end to end
+  check-sample.mjs      sample data opens, saves nothing, and leaves the account as it was
   check-speed.mjs       how long opening takes on a slowed-down phone
   check-layout.mjs      every screen on four phone sizes
   make-icons.mjs        the home-screen icons from the logo
