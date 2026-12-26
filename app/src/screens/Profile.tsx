@@ -192,8 +192,24 @@ export function Profile({ app }: { app: App }) {
         </button>
       </div>
 
+      {/* Made-up money, for screenshots. The account stays as it is. */}
+      {!app.sample && (
+        <>
+          <div className="section-label">Screenshots</div>
+          <div className="list-card">
+            <button type="button" className="row-btn" onClick={app.openSample}>
+              <span className="plan-main">
+                <span className="plan-name">Show sample data</span>
+                <span className="plan-date">Fill the app with example money. Nothing is saved.</span>
+              </span>
+              <ChevronRight size={12} color="#9497a5" />
+            </button>
+          </div>
+        </>
+      )}
+
       <button type="button" className="signout" onClick={app.askSignOut}>
-        Sign out
+        {app.sample ? 'Leave sample data' : 'Sign out'}
       </button>
 
       <div className="app-version">Version {__BUILD__}</div>
